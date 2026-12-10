@@ -17,7 +17,7 @@ try { db.prepare("DELETE FROM sqlite_sequence WHERE name NOT IN ('channel_accoun
 // 测试期创建的演示子渠道（如 hongkong_1）一并清掉，正式子渠道由运营在后台新增
 db.prepare("DELETE FROM channel_account WHERE code LIKE 'hongkong_%' AND code != 'hongkong'").run();
 // 短链域名默认绑定主域名
-db.prepare("INSERT INTO app_config(key,value) VALUES('short_domain','https://shuju.fanhongbao.cn') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run();
+db.prepare("INSERT INTO app_config(key,value) VALUES('short_domain','https://fanhongbao.cn') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run();
 
 const kept = db.prepare('SELECT code,name,region,currency FROM channel_account ORDER BY region,code').all();
 console.log('已清空业务数据表：', CLEAR.join(', '));
