@@ -30,6 +30,7 @@ router.get('/go/:channel', collect.go);
 /* 鉴权 */
 router.post('/api/v1/auth/login', async (req, res) => { req._body = await readBody(req); auth.login(req, res); });
 router.get('/api/v1/me', needAuth(auth.me));
+router.post('/api/v1/auth/password', async (req, res) => { req._body = await readBody(req); needAuth(auth.changePassword)(req, res); });
 router.get('/api/v1/promo', auth.getPromoCfg);
 router.post('/api/v1/promo', async (req, res) => { req._body = await readBody(req); auth.savePromoCfg(req, res); });
 router.get('/api/v1/channels', auth.listChannels);

@@ -40,6 +40,27 @@ export function me(req, res) {
   return ok(res, { ...row, appStoreUrl: appStoreUrl(row.code), shortUrl: shortUrl(row.code) });
 }
 
+/* 渠道自助修改密码：验证旧密码 -> 更新盐与哈希 -> 立即生效（旧 token 不失效，登录态由 token 本身控制） */
+export async function changePassword(req, res) {
+  const b = parseJson(req._body || '{}') || {};
+  const oldPwd = String(b.old_password || '');
+  const newPwd = String(b.new_password || '');
+  if (newPwd.length < 8) return fail(res, 400, '新密码至少 8 位');
+  if (newPwd === oldPwd) return fail(res, 400, '新密码不能与旧密码相同');
+  const row = db.prepare('SELECT * FROM channel_account WHERE code=?').get(req.channelId);
+  if (!row || !safeEqual(row.pwd_hash, hashPassword(oldPwd, row.pwd_salt))) {
+    db.prepare('INSERT INTO security_log(ts,kind,detail) VALUES(?,?,?)')
+      .run(new Date().toISOString(), 'bad_password', 'change_password wrong old pwd: ' + req.channelId);
+    return fail(res, 401, '旧密码错误');
+  }
+  const salt = newSalt();
+  db.prepare('UPDATE channel_account SET pwd_salt=?, pwd_hash=? WHERE code=?')
+    .run(salt, hashPassword(newPwd, salt), req.channelId);
+  db.prepare('INSERT INTO security_log(ts,kind,detail) VALUES(?,?,?)')
+    .run(new Date().toISOString(), 'password_changed', 'channel ' + req.channelId + ' changed own password');
+  return ok(res, { code: req.channelId, password_changed: true });
+}
+
 /* 渠道列表：仅运营（用 OP_TOKEN），渠道端不可见他人。 */
 export function listChannels(req, res) {
   if (!checkOp(req)) return fail(res, 403, '需要运营令牌');

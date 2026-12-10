@@ -55,17 +55,19 @@ async function doOpLogin() {
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => {
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
   b.classList.add('active'); VIEW = b.dataset.view;
-  ['dashboard', 'settlement', 'promo', 'channels'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== VIEW); });
+  ['dashboard', 'settlement', 'promo', 'account', 'channels'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== VIEW); });
   loadView();
 });
 
 async function enter() {
   try { CH = await api('/api/v1/me'); $('#chMeta').textContent = `${CH.name} · ${CH.region} · ${CH.currency}`; } catch (e) { return logoutOnError(e); }
+  $('#navAccount').classList.remove('hidden');
   loadView();
   setInterval(() => { if (VIEW === 'dashboard') loadDashboard(); }, 30000);
 }
 function enterAsOp() {
   $('#navChannels').classList.remove('hidden');
+  $('#navAccount').classList.add('hidden');
   VIEW = 'channels';
   document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.view === 'channels'));
   ['dashboard', 'settlement', 'promo', 'channels'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== 'channels'); });
@@ -221,6 +223,19 @@ async function delChannel(code) {
   try { await api('/api/v1/channels/' + encodeURIComponent(code), { method: 'DELETE' }); toast('已删除'); loadChannels(); }
   catch (e) { toast(e.message); }
 }
+
+/* ==================== 账号设置（渠道自助改密码） ==================== */
+$('#savePwdBtn').onclick = async () => {
+  $('#pwdErr').textContent = '';
+  const o = $('#oldPwd').value, n = $('#newPwd').value, n2 = $('#newPwd2').value;
+  if (n.length < 8) { $('#pwdErr').textContent = '新密码至少 8 位'; return; }
+  if (n !== n2) { $('#pwdErr').textContent = '两次输入的新密码不一致'; return; }
+  try {
+    await api('/api/v1/auth/password', { method: 'POST', body: JSON.stringify({ old_password: o, new_password: n }) });
+    $('#oldPwd').value = ''; $('#newPwd').value = ''; $('#newPwd2').value = '';
+    toast('密码已修改，立即生效');
+  } catch (e) { $('#pwdErr').textContent = e.message; }
+};
 
 /* 启动时若有 token 直接进后台 */
 if (OP_TOKEN_LOCAL) { TOKEN = OP_TOKEN_LOCAL; IS_OP = true; }

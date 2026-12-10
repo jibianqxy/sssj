@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>订阅渠道数据后台</title>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="loginView" class="login-wrap">
@@ -38,6 +38,7 @@
     <button class="nav-item active" data-view="dashboard">实时看板</button>
     <button class="nav-item" data-view="settlement">月度结算</button>
     <button class="nav-item" data-view="promo">推广链接</button>
+    <button class="nav-item" data-view="account" id="navAccount">账号设置</button>
     <button class="nav-item hidden" data-view="channels" id="navChannels">渠道管理</button>
   </aside>
   <main class="content">
@@ -74,6 +75,21 @@
       </div>
     </section>
 
+    <section id="view-account" class="hidden">
+      <div class="section-head"><h2>账号设置</h2><span class="hint">初始密码由运营发放，登录后请立即修改</span></div>
+      <div class="card" style="max-width:520px">
+        <div class="card-h"><h3>修改登录密码</h3></div>
+        <div style="padding:16px;display:grid;gap:12px">
+          <div class="field"><label>旧密码</label><input id="oldPwd" type="password" placeholder="当前使用的密码"></div>
+          <div class="field"><label>新密码（至少 8 位）</label><input id="newPwd" type="password" placeholder="设置新密码"></div>
+          <div class="field"><label>确认新密码</label><input id="newPwd2" type="password" placeholder="再次输入新密码"></div>
+          <div class="err" id="pwdErr"></div>
+          <div class="rowacts"><button class="btn primary" id="savePwdBtn">保存新密码</button></div>
+          <div class="hint">修改立即生效；当前登录态保持不变，其他已登录设备需用新密码重新登录。</div>
+        </div>
+      </div>
+    </section>
+
     <section id="view-channels" class="hidden">
       <div class="section-head"><h2>渠道管理</h2><span class="hint">区域 → 子渠道两级 · 渠道代码即 Apple ct</span></div>
       <div class="note">同一区域下可挂多个子渠道（如 <b>hongkong_1</b>、<b>hongkong_2</b>），各自独立登录、独立短链与 ct、独立计数，再按区域汇总。渠道代码须为 <b>[a-z0-9_]</b>、≤30 字符。</div>
@@ -101,6 +117,6 @@
   </main>
 </div>
 <div id="toast"></div>
-<script src="/app.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
