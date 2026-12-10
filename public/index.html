@@ -324,10 +324,7 @@ $('#monthInput').addEventListener('change', e => { MONTH = e.target.value; loadS
 async function loadSettlement() {
   try {
     const d = await api('/api/v1/settlement?month=' + encodeURIComponent(MONTH));
-    const cur = CH.currency, sym = cur === 'USD' ? '
-</body>
-</html>
- : '¥';
+    const cur = CH.currency, sym = cur === 'USD' ? '$' : '¥';
     const m = d.items.find(i => i.model === 'per_month'), y = d.items.find(i => i.model === 'revenue_share');
     const money = v => sym + ((Number(v || 0) / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 2 }));
     $('#settleBody').innerHTML = `
@@ -381,10 +378,7 @@ function renderChannelTable() {
       <td><span class="chip-sm">${esc(c.code)}</span></td>
       <td>${esc(c.name)}</td><td>${esc(c.region||'—')}</td><td>${c.currency}</td>
       <td><span class="tag ${c.status==='active'?'g':'r'}">${c.status==='active'?'启用':'停用'}</span></td>
-      <td class="num">${c.currency==='USD'?'
-</body>
-</html>
-:'¥'}${((c.unit_price||0)/1000).toFixed(0)}</td>
+      <td class="num">${c.currency==='USD'?'$':'¥'}${((c.unit_price||0)/1000).toFixed(0)}</td>
       <td class="num">${((c.rate||0)*100).toFixed(1)}%</td>
       <td><div class="rowacts"><button class="btn ghost small" data-edit="${esc(c.code)}">编辑</button><button class="btn ghost small" data-del="${esc(c.code)}">删除</button></div></td>
     </tr>`).join('') + '</tbody>';
