@@ -251,7 +251,31 @@ $('#savePwdBtn').onclick = async () => {
 
 /* 启动时若有 token 直接进后台 */
 if (OP_TOKEN_LOCAL) { TOKEN = OP_TOKEN_LOCAL; IS_OP = true; }
-if (TOKEN) { if (IS_OP) enterAsOp(); else enter(); }
+/* 启动：会话恢复 + 运营后台一键跳转（同域打通）
+   ① #op=令牌 —— 运营后台首次引导用的直达链接：验证通过即记住并抹掉地址栏令牌
+   ② 渠道登录态恢复
+   ③ 运营会话恢复 —— 本浏览器记住过运营令牌的，点运营后台「渠道数据」按钮即直进，无需再登录 */
+(async function boot() {
+  const m = location.hash.match(/^#op=(.+)$/);
+  if (m) {
+    history.replaceState(null, '', location.pathname + location.search);
+    const tk = m[1].trim();
+    try {
+      TOKEN = tk; await api('/api/v1/channels');
+      OP_TOKEN_LOCAL = tk; localStorage.setItem(OP_KEY, tk); IS_OP = true;
+      $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
+      $('#chMeta').textContent = '运营管理'; enterAsOp(); return;
+    } catch { TOKEN = ''; }
+  }
+  if (TOKEN) { if (IS_OP) enterAsOp(); else enter(); return; }
+  if (OP_TOKEN_LOCAL) {
+    try {
+      TOKEN = OP_TOKEN_LOCAL; await api('/api/v1/channels'); IS_OP = true;
+      $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
+      $('#chMeta').textContent = '运营管理'; enterAsOp(); return;
+    } catch { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.removeItem(OP_KEY); }
+  }
+})();
 
 
 /* ==================== 子渠道自助管理 ==================== */
