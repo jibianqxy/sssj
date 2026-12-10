@@ -31,6 +31,7 @@ export function initSchema() {
     rate           REAL NOT NULL DEFAULT 0,   -- 年付分账比例
     stock          INTEGER NOT NULL DEFAULT 0,
     status         TEXT NOT NULL DEFAULT 'active',
+    parent_code    TEXT,                      -- 父渠道代码（NULL=推广主渠道；子渠道不能再开子渠道）
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -201,7 +202,16 @@ export function initSchema() {
     value TEXT NOT NULL
   );
   `);
+  migrate();
 }
+
+// 迁移：子渠道父子关系（子渠道不能再开子渠道 + 精确树查询）
+function migrate() {
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('channel_account') WHERE name='parent_code'").get()) {
+    db.exec("ALTER TABLE channel_account ADD COLUMN parent_code TEXT");
+  }
+}
+migrate();
 
 /* 小时桶递增。所有事件写明细后调用，保证 stats 只读聚合表。 */
 export function bumpHour(channelId, field, when = new Date(), delta = 1) {

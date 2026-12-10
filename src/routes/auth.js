@@ -36,7 +36,7 @@ export function requireAuth(req, res, next) {
 }
 
 export function me(req, res) {
-  const row = db.prepare('SELECT code,name,region,currency,pt FROM channel_account WHERE code=?').get(req.channelId);
+  const row = db.prepare('SELECT code,name,region,currency,pt,parent_code FROM channel_account WHERE code=?').get(req.channelId);
   return ok(res, { ...row, appStoreUrl: appStoreUrl(row.code), shortUrl: shortUrl(row.code) });
 }
 
@@ -154,7 +154,7 @@ const likeEscape = s => s.replace(/[_%\\]/g, c => '\\' + c);
 export function listSubChannels(req, res) {
   const p = req.channelId;
   const rows = db.prepare(`SELECT code,name,region,currency,status,created_at FROM channel_account
-    WHERE code=? OR code LIKE ? ESCAPE '\\' ORDER BY code`).all(p, likeEscape(p) + '\\_%');
+    WHERE code=? OR parent_code=? ORDER BY code`).all(p, p);
   return ok(res, {
     parent: p,
     items: rows.map(r => ({
@@ -170,6 +170,7 @@ export async function createSubChannel(req, res) {
   const p = req.channelId;
   const parent = db.prepare('SELECT * FROM channel_account WHERE code=?').get(p);
   if (!parent) return fail(res, 403, '父渠道不存在', 403);
+  if (parent.parent_code) return fail(res, 403, '子渠道不能再创建子渠道');
   const b = parseJson(req._body || '{}') || {};
   const suffix = String(b.suffix || '').trim().toLowerCase();
   if (!/^[a-z0-9_]{1,20}$/.test(suffix)) return fail(res, 400, '子渠道后缀须为 [a-z0-9_]，最长 20 字符');
@@ -180,9 +181,9 @@ export async function createSubChannel(req, res) {
   if (pwd.length < 8) return fail(res, 400, '子渠道登录密码至少 8 位');
   const name = String(b.name || '').trim() || code;
   const salt = newSalt();
-  db.prepare(`INSERT INTO channel_account(code,name,pwd_salt,pwd_hash,region,currency,pt,scale,unit_price,rate,stock)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(code, name, salt, hashPassword(pwd, salt), parent.region, parent.currency, parent.pt, 1, 0, 0, 0);
+  db.prepare(`INSERT INTO channel_account(code,name,pwd_salt,pwd_hash,region,currency,pt,scale,unit_price,rate,stock,parent_code)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(code, name, salt, hashPassword(pwd, salt), parent.region, parent.currency, parent.pt, 1, 0, 0, 0, p);
   // 费率继承：复制父渠道当前生效档（幂等：先清孤儿配置行再插入）
   const today = new Date().toISOString().slice(0, 10);
   db.prepare('DELETE FROM commission_config WHERE channel_id=?').run(code);

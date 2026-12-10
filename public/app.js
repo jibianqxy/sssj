@@ -30,6 +30,7 @@ async function doLogin() {
     CH = d.channel;
     $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
     $('#chMeta').textContent = `${CH.name} · ${CH.region} · ${CH.currency}`;
+    $('#subCreateCard').classList.toggle('hidden', !!CH.parent_code);
     enter();
   } catch (e) { $('#loginErr').textContent = e.message; }
 }
@@ -266,7 +267,8 @@ async function loadSubs() {
            <button class="btn ghost small" data-subact="delete" data-code="${esc(x.code)}">删除</button>`;
       return `<tr><td><b>${esc(x.code)}</b>${x.is_self ? '' : `<br><span class="hint">短链 ${esc(x.shortUrl || '')}</span>`}</td><td>${esc(x.name)}</td><td>${esc(x.region)}</td><td>${esc(x.currency)}</td><td>${x.status === 'active' ? '<span class="tag green">正常</span>' : '<span class="tag">已停用</span>'}</td><td>${(x.created_at || '').slice(0, 10)}</td><td>${acts}</td></tr>`;
     }).join('');
-    $('#subTable').innerHTML = '<thead><tr><th>代码 / 短链</th><th>名称</th><th>区域</th><th>币种</th><th>状态</th><th>创建日期</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody>';
+    if (CH && CH.parent_code) $('#subTable').innerHTML = '<tbody><tr><td><span class="hint">子渠道不能再开设子渠道；如需拆分请联系上级渠道运营。</span></td></tr></tbody>';
+    else $('#subTable').innerHTML = '<thead><tr><th>代码 / 短链</th><th>名称</th><th>区域</th><th>币种</th><th>状态</th><th>创建日期</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody>';
   } catch (e) { toast(e.message); }
 }
 $('#createSubBtn').onclick = async () => {

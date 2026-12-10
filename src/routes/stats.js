@@ -7,8 +7,9 @@ const ZERO = { clicks: 0, installs: 0, trials: 0, subs: 0, cancels: 0 };
 /* 渠道树：自身 + 全部子渠道（code = 父_后缀）。LIKE 转义 _ 与 %。 */
 const likeEscape = s => s.replace(/[_%\\]/g, c => '\\' + c);
 function treeChannels(ch) {
+  // 子渠道禁止嵌套，树深固定两层：自身 + 直接子渠道
   return db.prepare(`SELECT code,name,status FROM channel_account
-    WHERE code=? OR code LIKE ? ESCAPE '\\' ORDER BY code`).all(ch, likeEscape(ch) + '\\_%');
+    WHERE code=? OR parent_code=? ORDER BY code`).all(ch, ch);
 }
 function sumIds(rowsByIds) {
   return rowsByIds.reduce((a, r) => {
