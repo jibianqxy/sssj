@@ -1,7 +1,7 @@
 # 订阅渠道数据后台 · 真实后端
 
 单端口 Node 服务 + SQLite（零外部数据库），按开发文档 v2.1 + 已确认的 v2.x 修正实现。
-部署到自有服务器绑定 `fanhongbao.cn`，采集、Apple 通知、归因、结算全部跑真实数据。
+部署到自有服务器，绑定独立子域名 `shuju.fanhongbao.cn`（主站 fanhongbao.cn 完全不动），采集、Apple 通知、归因、结算全部跑真实数据。
 
 ## 一、本地启动
 
@@ -17,29 +17,29 @@ OP_TOKEN=your_op_token node src/server.js
 
 > Node ≥ 22.5（内置 `node:sqlite`）。无 npm 依赖。
 
-## 二、部署到 fanhongbao.cn
+## 二、部署到 shuju.fanhongbao.cn（子域名，主站零冲突）
 
-1. **服务器上装 Node 22 + nginx + certbot**，把本项目传到 `/var/www/channel-backend`。
-2. **配置环境变量**：`cp .env.example .env`，填 `OP_TOKEN`、`TOKEN_SECRET`、`REPORT_SECRET`、`IP_SALT`（用 `openssl rand -hex 32` 生成）。
-3. **装 Apple 根证书**（生产必须，否则通知验签会拒绝）：
+1. **DNS**：在域名解析后台加一条 A 记录：`shuju.fanhongbao.cn` → 服务器 IP。
+2. **服务器上装 Node 22 + nginx + certbot**，把本项目传到 `/var/www/channel-backend`。
+3. **配置环境变量**：`cp .env.example .env`，填 `OP_TOKEN`、`TOKEN_SECRET`、`REPORT_SECRET`、`IP_SALT`（用 `openssl rand -hex 32` 生成）。
+4. **装 Apple 根证书**（生产必须，否则通知验签会拒绝）：
    从 https://www.apple.com/certificateauthority/ 下载 `AppleRootCA - G3 Root.cer`，
    转成 PEM 存到 `certs/AppleRootCA-G3.pem`。
-4. **初始化**：`cd /var/www/channel-backend && node scripts/seed.js`。
-5. **systemd 托管**：`cp deploy/channel-backend.service /etc/systemd/system/`，`systemctl enable --now channel-backend`。
-6. **HTTPS + 域名**：
+5. **初始化**：`cd /var/www/channel-backend && node scripts/seed.js`。
+6. **systemd 托管**：`cp deploy/channel-backend.service /etc/systemd/system/`，`systemctl enable --now channel-backend`。
+7. **nginx（子域名独立 server 块，不碰主站配置）**：
    ```bash
-   certbot --nginx -d fanhongbao.cn -d www.fanhongbao.cn
-   cp deploy/nginx.conf /etc/nginx/sites-available/fanhongbao
-   ln -sf /etc/nginx/sites-available/fanhongbao /etc/nginx/sites-enabled/
+   certbot certonly --nginx -d shuju.fanhongbao.cn
+   cp deploy/nginx.conf /etc/nginx/sites-available/shuju.fanhongbao.cn
+   ln -sf /etc/nginx/sites-available/shuju.fanhongbao.cn /etc/nginx/sites-enabled/
    nginx -t && systemctl reload nginx
    ```
-   DNS 把 `fanhongbao.cn`、`www` A 记录指到服务器 IP。
-7. **验证**：`curl https://fanhongbao.cn/health` 应返回 `appleVerify: "ON"`。
+8. **验证**：`curl https://shuju.fanhongbao.cn/health` 应返回 `appleVerify: "ON"`。主站 `https://fanhongbao.cn/` 应与部署前完全一致。
 
 ## 三、App / Apple 侧对接
 
 ### 推广短链（自建点击采集）
-投放链接用 `https://fanhongbao.cn/go/{渠道代码}`（先在管理接口配 `short_domain=https://fanhongbao.cn`）。
+投放链接用 `https://shuju.fanhongbao.cn/go/{渠道代码}`（先在管理接口配 `short_domain=https://shuju.fanhongbao.cn`）。
 用户点短链 → 记点击 → 302 跳 App Store `?pt=129872365&ct={渠道代码}&mt=8`。
 `ct` 与渠道代码、Apple 营销活动 Token 三处完全一致。
 
@@ -63,7 +63,7 @@ Authorization: Bearer {渠道 token}
 ### Apple 服务器通知 V2
 App Store Connect → App 信息 → App Store 服务器通知，生产+沙盒 URL 都填：
 ```
-https://fanhongbao.cn/api/v1/apple/notify
+https://shuju.fanhongbao.cn/api/v1/apple/notify
 ```
 必须 HTTPS 有效证书（certbot 已配）。接口先回 200 再异步处理，避免 Apple 停推。
 
