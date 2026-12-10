@@ -53,6 +53,9 @@ export function parseJson(text) {
   try { return JSON.parse(text || '{}'); } catch { return null; }
 }
 export function authChannel(req) {
+  /* 优先自定义头：部分反向代理/网关会重写 Authorization，导致后端收不到原始 token */
+  const xt = req.headers['x-channel-token'];
+  if (xt) return String(xt).trim();
   const h = req.headers['authorization'] || '';
   if (!h.startsWith('Bearer ')) return null;
   return h.slice(7).trim();

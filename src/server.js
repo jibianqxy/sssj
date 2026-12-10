@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initSchema } from './db.js';
-import { ensureDefaults, PORT, ROOT } from './config.js';
+import { ensureDefaults, PORT, ROOT, TOKEN_MODE } from './config.js';
 import { Router, send, json, ok, fail, readBody, parseJson } from './http.js';
 import * as auth from './routes/auth.js';
 import * as collect from './routes/collect.js';
@@ -22,7 +22,7 @@ const needAuth = (h) => (req, res) => auth.requireAuth(req, res, () => h(req, re
 router.get('/', serveIndex);
 router.get('/app.js', serveFile('app.js', 'application/javascript; charset=utf-8'));
 router.get('/style.css', serveFile('style.css', 'text/css; charset=utf-8'));
-router.get('/health', (req, res) => ok(res, { status: 'ok', ts: new Date().toISOString(), appleVerify: verifyMode() }));
+router.get('/health', (req, res) => ok(res, { status: 'ok', ts: new Date().toISOString(), appleVerify: verifyMode(), tokenMode: TOKEN_MODE }));
 
 /* 推广链接（无需登录） */
 router.get('/go/:channel', collect.go);

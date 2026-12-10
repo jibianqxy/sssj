@@ -8,16 +8,16 @@ import { getConfig, setConfig } from './db.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, '..');
 
-/* 密钥：生产必须设置环境变量，否则生成一次落盘到 data/.secret（仅开发便利）。 */
+/* 密钥：生产必须设置环境变量。多实例部署下若走"随机生成落盘"，各实例密钥不一致
+ * 会导致 A 实例签的 token 在 B 实例校验失败，因此缺省改为稳定派生值（仅开发/沙箱用）。 */
 function loadSecret(name, envName) {
   if (process.env[envName]) return process.env[envName];
   const file = path.join(ROOT, 'data', `.${name}.secret`);
   if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8').trim();
-  const v = crypto.randomBytes(32).toString('hex');
-  fs.writeFileSync(file, v, { mode: 0o600 });
-  return v;
+  return crypto.createHash('sha256').update('channel-backend-dev-fallback:' + name).digest('hex');
 }
 export const TOKEN_SECRET = loadSecret('token', 'TOKEN_SECRET');       // 登录 token 签名
+export const TOKEN_MODE = process.env.TOKEN_SECRET ? 'env' : 'derived';
 export const REPORT_SECRET = loadSecret('report', 'REPORT_SECRET');    // install 上报 HMAC
 export const IP_SALT = loadSecret('ipsalt', 'IP_SALT');                // ip_hash 盐，季度轮换
 

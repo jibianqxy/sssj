@@ -9,7 +9,7 @@ let CH = null, IS_OP = false, VIEW = 'dashboard', MONTH = new Date().toISOString
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2200); }
 async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
-  if (TOKEN) headers.Authorization = 'Bearer ' + TOKEN;
+  if (TOKEN) headers['X-Channel-Token'] = TOKEN;
   const r = await fetch(path, { ...opts, headers });
   let j; try { j = await r.json(); } catch { j = {}; }
   if (!r.ok || j.code && j.code !== 0) throw new Error(j.msg || ('HTTP ' + r.status));
