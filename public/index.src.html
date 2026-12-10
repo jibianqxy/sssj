@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>订阅渠道数据后台</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="loginView" class="login-wrap">
+  <div class="login-card">
+    <h1>订阅渠道数据后台</h1>
+    <p class="sub">渠道代码 + 密码登录 · 数据来自真实采集与 Apple 通知</p>
+    <div class="field"><label>渠道代码（= Apple Campaign Token）</label><input id="codeInput" placeholder="例如 hongkong" autocomplete="off"></div>
+    <div class="field"><label>密码</label><input id="pwdInput" type="password" placeholder="后台登录密码"></div>
+    <div class="err" id="loginErr"></div>
+    <button class="btn primary" id="loginBtn">渠道登录</button>
+    <div class="op-entry"><button class="btn ghost" id="opToggleBtn">运营管理入口 →</button></div>
+    <div id="opLoginBox" class="hidden op-box">
+      <div class="op-title">运营管理（查看/管理全部渠道）</div>
+      <div class="field"><label>运营令牌 OP_TOKEN</label><input id="opTokenInput" type="password" placeholder="服务端 OP_TOKEN"></div>
+      <div class="err" id="opErr"></div>
+      <button class="btn primary" id="opLoginBtn">进入运营管理</button>
+      <div class="hint" style="margin-top:8px">运营令牌由服务器环境变量配置，渠道账号无法进入。</div>
+    </div>
+  </div>
+</div>
+
+<div id="appView" class="hidden">
+  <header class="topbar">
+    <div class="brand">订阅渠道数据后台</div>
+    <div class="spacer"></div>
+    <div class="chip" id="chMeta">—</div>
+    <div class="chip">更新到 <b id="updTime">—</b></div>
+    <button class="btn ghost" id="logoutBtn">退出</button>
+  </header>
+  <aside class="sidebar">
+    <button class="nav-item active" data-view="dashboard">实时看板</button>
+    <button class="nav-item" data-view="settlement">月度结算</button>
+    <button class="nav-item" data-view="promo">推广链接</button>
+    <button class="nav-item" data-view="account" id="navAccount">账号设置</button>
+    <button class="nav-item hidden" data-view="channels" id="navChannels">渠道管理</button>
+  </aside>
+  <main class="content">
+    <section id="view-dashboard">
+      <div class="section-head"><h2>实时看板</h2><span class="hint">实时数据供运营参考，结算以月度快照为准</span></div>
+      <div class="metrics" id="metrics"></div>
+      <div class="card">
+        <div class="card-h"><h3>本月累计</h3><button class="btn ghost small" id="refreshBtn">刷新</button></div>
+        <div class="metrics" id="monthMetrics"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>小时趋势</h3></div>
+        <div class="chart-wrap"><canvas id="chart" width="900" height="220"></canvas></div>
+      </div>
+      <div class="note">实时数据供运营参考，结算以月度快照为准。订阅相关数据以 Apple 通知为准，通常滞后数分钟至一天。存量下滑为正常退订，非数据变动。退款政策以 Apple 规则为准，我方不介入。</div>
+    </section>
+
+    <section id="view-settlement" class="hidden">
+      <div class="section-head"><h2>月度结算</h2><span class="hint">结算以快照为准，锁定后不可修改</span></div>
+      <div class="field inline"><label>结算月份</label><input id="monthInput" type="month"></div>
+      <div class="card"><div class="card-h"><h3>结算构成</h3></div><div id="settleBody"></div></div>
+      <div class="card"><div class="card-h"><h3>可自核明细</h3><span class="hint">订阅开始 · 产品 · 交易号末6位 · 退订原因</span></div>
+        <div style="overflow:auto"><table id="detailTable"></table></div>
+      </div>
+    </section>
+
+    <section id="view-promo" class="hidden">
+      <div class="section-head"><h2>推广链接</h2><span class="hint">ct = 渠道代码，与 Apple 营销活动一致</span></div>
+      <div class="card">
+        <div class="card-h"><h3>本渠道推广链接</h3><span class="tag green">可直接投放</span></div>
+        <div class="promo-url" id="promoUrl">—</div>
+        <div class="promo-acts"><button class="btn primary" id="copyPromo">复制推广链接</button><a class="btn ghost" id="openPromo" target="_blank">打开预览 ↗</a></div>
+        <div class="hint" id="promoMeta"></div>
+      </div>
+    </section>
+
+    <section id="view-account" class="hidden">
+      <div class="section-head"><h2>账号设置</h2><span class="hint">初始密码由运营发放，登录后请立即修改</span></div>
+      <div class="card" style="max-width:520px">
+        <div class="card-h"><h3>修改登录密码</h3></div>
+        <div style="padding:16px;display:grid;gap:12px">
+          <div class="field"><label>旧密码</label><input id="oldPwd" type="password" placeholder="当前使用的密码"></div>
+          <div class="field"><label>新密码（至少 8 位）</label><input id="newPwd" type="password" placeholder="设置新密码"></div>
+          <div class="field"><label>确认新密码</label><input id="newPwd2" type="password" placeholder="再次输入新密码"></div>
+          <div class="err" id="pwdErr"></div>
+          <div class="rowacts"><button class="btn primary" id="savePwdBtn">保存新密码</button></div>
+          <div class="hint">修改立即生效；当前登录态保持不变，其他已登录设备需用新密码重新登录。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-channels" class="hidden">
+      <div class="section-head"><h2>渠道管理</h2><span class="hint">区域 → 子渠道两级 · 渠道代码即 Apple ct</span></div>
+      <div class="note">同一区域下可挂多个子渠道（如 <b>hongkong_1</b>、<b>hongkong_2</b>），各自独立登录、独立短链与 ct、独立计数，再按区域汇总。渠道代码须为 <b>[a-z0-9_]</b>、≤30 字符。</div>
+      <div class="card" style="margin-top:14px">
+        <div class="card-h"><h3>渠道列表</h3><button class="btn primary small" id="addChBtn">+ 新增渠道</button></div>
+        <div id="chFormBox" class="hidden ch-form">
+          <div class="ch-form-title" id="chFormTitle">新增渠道</div>
+          <div class="form-grid">
+            <div class="field"><label>渠道代码 = Apple ct</label><input id="fCode" placeholder="如 hongkong_1"></div>
+            <div class="field"><label>渠道名称</label><input id="fName" placeholder="如 香港 · KOL-1"></div>
+            <div class="field"><label>后台密码</label><input id="fPwd" type="password" placeholder="新增必填；编辑留空则不改"></div>
+            <div class="field"><label>负责区域</label><input id="fRegion" placeholder="如 香港 / 中国大陆 / 北美"></div>
+            <div class="field"><label>结算币种</label><select id="fCurrency"><option value="CNY">CNY 人民币</option><option value="USD">USD 美元</option></select></div>
+            <div class="field"><label>状态</label><select id="fStatus"><option value="active">启用</option><option value="inactive">停用</option></select></div>
+            <div class="field"><label>月付单期佣金（毫）</label><input id="fUnit" type="number" value="0" placeholder="如 30000 = ¥30"></div>
+            <div class="field"><label>年付分账比例</label><input id="fRate" type="number" step="0.01" value="0" placeholder="如 0.2 = 20%"></div>
+          </div>
+          <div class="err" id="chErr"></div>
+          <div class="rowacts"><button class="btn primary small" id="saveChBtn">保存</button><button class="btn ghost small" id="cancelChBtn">取消</button></div>
+        </div>
+        <div id="regionGrid" class="region-grid"></div>
+      </div>
+      <div class="card"><div class="card-h"><h3>全部渠道明细</h3></div><div style="overflow:auto"><table id="chTable"></table></div></div>
+    </section>
+  </main>
+</div>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

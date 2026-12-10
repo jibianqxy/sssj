@@ -10,7 +10,9 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
   if (TOKEN) headers['X-Channel-Token'] = TOKEN;
-  const r = await fetch(path, { ...opts, headers });
+  const sc = new URLSearchParams(location.search).get('sharecode');
+  const url = sc ? path + (path.includes('?') ? '&' : '?') + 'sharecode=' + encodeURIComponent(sc) : path;
+  const r = await fetch(url, { ...opts, headers });
   let j; try { j = await r.json(); } catch { j = {}; }
   if (!r.ok || j.code && j.code !== 0) throw new Error(j.msg || ('HTTP ' + r.status));
   return j.data ?? j;
