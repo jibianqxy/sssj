@@ -36,25 +36,6 @@ async function doLogin() {
 }
 $('#logoutBtn').onclick = () => { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(OP_KEY); CH = null; IS_OP = false; $('#navChannels').classList.add('hidden'); $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); };
 
-/* 运营登录入口 */
-$('#opToggleBtn').onclick = () => $('#opLoginBox').classList.toggle('hidden');
-$('#opLoginBtn').onclick = doOpLogin;
-$('#opTokenInput').addEventListener('keydown', e => { if (e.key === 'Enter') doOpLogin(); });
-async function doOpLogin() {
-  $('#opErr').textContent = '';
-  const op = $('#opTokenInput').value.trim();
-  if (!op) { $('#opErr').textContent = '请输入运营令牌'; return; }
-  TOKEN = op; // 渠道管理接口用 OP_TOKEN 鉴权
-  try {
-    await api('/api/v1/channels'); // 验证令牌有效
-    OP_TOKEN_LOCAL = op; localStorage.setItem(OP_KEY, op); IS_OP = true; CH = null;
-    $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
-    $('#chMeta').textContent = '运营管理';
-    $('#navChannels').classList.remove('hidden');
-    enterAsOp();
-  } catch (e) { TOKEN = localStorage.getItem(TOKEN_KEY) || ''; $('#opErr').textContent = '运营令牌无效：' + e.message; }
-}
-
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => {
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
   b.classList.add('active'); VIEW = b.dataset.view;

@@ -56,9 +56,6 @@ th{color:var(--ink3);font-weight:600;background:#f8fafc}
 #view-promo .hint{margin:0 16px 16px;display:block}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.op-entry{margin-top:12px;text-align:center}.op-entry .btn{width:100%}
-.op-box{margin-top:14px;padding-top:16px;border-top:1px solid var(--line)}
-.op-title{font-size:13px;font-weight:700;color:var(--brand);margin-bottom:12px}
 .region-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:16px}
 .region-card{border:1px solid var(--line);border-radius:11px;padding:14px;background:#fcfdff}
 .region-card h4{margin:0 0 10px;font-size:13px;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
