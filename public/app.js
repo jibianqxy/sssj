@@ -1,8 +1,10 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const TOKEN_KEY = 'channel_token_v1';
+const OP_KEY = 'channel_op_token_v1';
 let TOKEN = localStorage.getItem(TOKEN_KEY) || '';
-let CH = null, VIEW = 'dashboard', MONTH = new Date().toISOString().slice(0, 7);
+let OP_TOKEN_LOCAL = localStorage.getItem(OP_KEY) || '';
+let CH = null, IS_OP = false, VIEW = 'dashboard', MONTH = new Date().toISOString().slice(0, 7);
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2200); }
 async function api(path, opts = {}) {
@@ -29,12 +31,31 @@ async function doLogin() {
     enter();
   } catch (e) { $('#loginErr').textContent = e.message; }
 }
-$('#logoutBtn').onclick = () => { TOKEN = ''; localStorage.removeItem(TOKEN_KEY); CH = null; $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); };
+$('#logoutBtn').onclick = () => { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(OP_KEY); CH = null; IS_OP = false; $('#navChannels').classList.add('hidden'); $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); };
+
+/* 运营登录入口 */
+$('#opToggleBtn').onclick = () => $('#opLoginBox').classList.toggle('hidden');
+$('#opLoginBtn').onclick = doOpLogin;
+$('#opTokenInput').addEventListener('keydown', e => { if (e.key === 'Enter') doOpLogin(); });
+async function doOpLogin() {
+  $('#opErr').textContent = '';
+  const op = $('#opTokenInput').value.trim();
+  if (!op) { $('#opErr').textContent = '请输入运营令牌'; return; }
+  TOKEN = op; // 渠道管理接口用 OP_TOKEN 鉴权
+  try {
+    await api('/api/v1/channels'); // 验证令牌有效
+    OP_TOKEN_LOCAL = op; localStorage.setItem(OP_KEY, op); IS_OP = true; CH = null;
+    $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
+    $('#chMeta').textContent = '运营管理';
+    $('#navChannels').classList.remove('hidden');
+    enterAsOp();
+  } catch (e) { TOKEN = localStorage.getItem(TOKEN_KEY) || ''; $('#opErr').textContent = '运营令牌无效：' + e.message; }
+}
 
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => {
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
   b.classList.add('active'); VIEW = b.dataset.view;
-  ['dashboard', 'settlement', 'promo'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== VIEW));
+  ['dashboard', 'settlement', 'promo', 'channels'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== VIEW); });
   loadView();
 });
 
@@ -43,11 +64,19 @@ async function enter() {
   loadView();
   setInterval(() => { if (VIEW === 'dashboard') loadDashboard(); }, 30000);
 }
-function logoutOnError(e) { TOKEN = ''; localStorage.removeItem(TOKEN_KEY); $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); $('#loginErr').textContent = e.message; }
+function enterAsOp() {
+  $('#navChannels').classList.remove('hidden');
+  VIEW = 'channels';
+  document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.view === 'channels'));
+  ['dashboard', 'settlement', 'promo', 'channels'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== 'channels'); });
+  loadChannels();
+}
+function logoutOnError(e) { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(OP_KEY); IS_OP = false; $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); $('#loginErr').textContent = e.message; }
 
 function loadView() {
   if (VIEW === 'dashboard') loadDashboard();
   else if (VIEW === 'settlement') { $('#monthInput').value = MONTH; loadSettlement(); }
+  else if (VIEW === 'channels') loadChannels();
   else loadPromo();
 }
 
@@ -123,5 +152,76 @@ $('#copyPromo').onclick = async () => {
   catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('已复制推广链接'); }
 };
 
+/* ==================== 渠道管理（运营） ==================== */
+let CHANNELS = [], EDIT_CODE = null;
+async function loadChannels() {
+  try {
+    CHANNELS = await api('/api/v1/channels');
+    renderRegionGrid(); renderChannelTable();
+  } catch (e) { toast(e.message); }
+}
+function renderRegionGrid() {
+  const groups = {};
+  CHANNELS.forEach(c => { const r = c.region || '未分区'; (groups[r] = groups[r] || []).push(c); });
+  $('#regionGrid').innerHTML = Object.entries(groups).map(([region, list]) => `
+    <div class="region-card">
+      <h4>${esc(region)} <span class="rcount">${list.length} 个子渠道</span></h4>
+      <div>${list.map(c => `<span class="chip-sm">${esc(c.code)}</span>`).join('')}</div>
+    </div>`).join('') || '<div class="hint" style="padding:16px">暂无渠道，点右上角新增。</div>';
+}
+function renderChannelTable() {
+  $('#chTable').innerHTML = '<thead><tr><th>渠道代码(ct)</th><th>名称</th><th>区域</th><th>币种</th><th>状态</th><th>月付单价</th><th>年付比例</th><th>操作</th></tr></thead><tbody>' +
+    CHANNELS.map(c => `<tr>
+      <td><span class="chip-sm">${esc(c.code)}</span></td>
+      <td>${esc(c.name)}</td><td>${esc(c.region||'—')}</td><td>${c.currency}</td>
+      <td><span class="tag ${c.status==='active'?'g':'r'}">${c.status==='active'?'启用':'停用'}</span></td>
+      <td class="num">${c.currency==='USD'?'$':'¥'}${((c.unit_price||0)/1000).toFixed(0)}</td>
+      <td class="num">${((c.rate||0)*100).toFixed(1)}%</td>
+      <td><div class="rowacts"><button class="btn ghost small" data-edit="${esc(c.code)}">编辑</button><button class="btn ghost small" data-del="${esc(c.code)}">删除</button></div></td>
+    </tr>`).join('') + '</tbody>';
+  $('#chTable').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openChForm(b.dataset.edit));
+  $('#chTable').querySelectorAll('[data-del]').forEach(b => b.onclick = () => delChannel(b.dataset.del));
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])); }
+$('#addChBtn').onclick = () => openChForm(null);
+$('#cancelChBtn').onclick = () => $('#chFormBox').classList.add('hidden');
+function openChForm(code) {
+  $('#chErr').textContent = ''; $('#chFormBox').classList.remove('hidden');
+  if (code) {
+    const c = CHANNELS.find(x => x.code === code); EDIT_CODE = code;
+    $('#chFormTitle').textContent = '编辑渠道 · ' + code;
+    $('#fCode').value = c.code; $('#fCode').disabled = true;
+    $('#fName').value = c.name; $('#fPwd').value = ''; $('#fRegion').value = c.region || '';
+    $('#fCurrency').value = c.currency; $('#fStatus').value = c.status;
+    $('#fUnit').value = c.unit_price || 0; $('#fRate').value = c.rate || 0;
+  } else {
+    EDIT_CODE = null; $('#chFormTitle').textContent = '新增渠道';
+    $('#fCode').value = ''; $('#fCode').disabled = false;
+    $('#fName').value = ''; $('#fPwd').value = ''; $('#fRegion').value = '';
+    $('#fCurrency').value = 'CNY'; $('#fStatus').value = 'active';
+    $('#fUnit').value = 0; $('#fRate').value = 0;
+  }
+}
+$('#saveChBtn').onclick = async () => {
+  $('#chErr').textContent = '';
+  const b = {
+    code: $('#fCode').value.trim(), name: $('#fName').value.trim(), password: $('#fPwd').value,
+    region: $('#fRegion').value.trim(), currency: $('#fCurrency').value, status: $('#fStatus').value,
+    unit_price: Number($('#fUnit').value) || 0, rate: Number($('#fRate').value) || 0,
+  };
+  if (!/^[a-z0-9_]{1,30}$/.test(b.code)) { $('#chErr').textContent = '渠道代码须为 [a-z0-9_]、≤30 字符'; return; }
+  if (!EDIT_CODE && !b.password) { $('#chErr').textContent = '新增渠道必须设置密码'; return; }
+  try {
+    await api('/api/v1/channels', { method: 'POST', body: JSON.stringify(b) });
+    $('#chFormBox').classList.add('hidden'); toast(EDIT_CODE ? '渠道已更新' : '渠道已新增'); loadChannels();
+  } catch (e) { $('#chErr').textContent = e.message; }
+};
+async function delChannel(code) {
+  if (!confirm('确认删除渠道 ' + code + '？')) return;
+  try { await api('/api/v1/channels/' + encodeURIComponent(code), { method: 'DELETE' }); toast('已删除'); loadChannels(); }
+  catch (e) { toast(e.message); }
+}
+
 /* 启动时若有 token 直接进后台 */
-if (TOKEN) enter();
+if (OP_TOKEN_LOCAL) { TOKEN = OP_TOKEN_LOCAL; IS_OP = true; }
+if (TOKEN) { if (IS_OP) enterAsOp(); else enter(); }
