@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>订阅渠道数据后台</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="loginView" class="login-wrap">
+  <div class="login-card">
+    <h1>订阅渠道数据后台</h1>
+    <p class="sub">渠道代码 + 密码登录 · 数据来自真实采集与 Apple 通知</p>
+    <div class="field"><label>渠道代码（= Apple Campaign Token）</label><input id="codeInput" placeholder="例如 hongkong" autocomplete="off"></div>
+    <div class="field"><label>密码</label><input id="pwdInput" type="password" placeholder="后台登录密码"></div>
+    <div class="err" id="loginErr"></div>
+    <button class="btn primary" id="loginBtn">登录</button>
+  </div>
+</div>
+
+<div id="appView" class="hidden">
+  <header class="topbar">
+    <div class="brand">订阅渠道数据后台</div>
+    <div class="spacer"></div>
+    <div class="chip" id="chMeta">—</div>
+    <div class="chip">更新到 <b id="updTime">—</b></div>
+    <button class="btn ghost" id="logoutBtn">退出</button>
+  </header>
+  <aside class="sidebar">
+    <button class="nav-item active" data-view="dashboard">实时看板</button>
+    <button class="nav-item" data-view="settlement">月度结算</button>
+    <button class="nav-item" data-view="promo">推广链接</button>
+  </aside>
+  <main class="content">
+    <section id="view-dashboard">
+      <div class="section-head"><h2>实时看板</h2><span class="hint">实时数据供运营参考，结算以月度快照为准</span></div>
+      <div class="metrics" id="metrics"></div>
+      <div class="card">
+        <div class="card-h"><h3>本月累计</h3><button class="btn ghost small" id="refreshBtn">刷新</button></div>
+        <div class="metrics" id="monthMetrics"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>小时趋势</h3></div>
+        <div class="chart-wrap"><canvas id="chart" width="900" height="220"></canvas></div>
+      </div>
+      <div class="note">实时数据供运营参考，结算以月度快照为准。订阅相关数据以 Apple 通知为准，通常滞后数分钟至一天。存量下滑为正常退订，非数据变动。退款政策以 Apple 规则为准，我方不介入。</div>
+    </section>
+
+    <section id="view-settlement" class="hidden">
+      <div class="section-head"><h2>月度结算</h2><span class="hint">结算以快照为准，锁定后不可修改</span></div>
+      <div class="field inline"><label>结算月份</label><input id="monthInput" type="month"></div>
+      <div class="card"><div class="card-h"><h3>结算构成</h3></div><div id="settleBody"></div></div>
+      <div class="card"><div class="card-h"><h3>可自核明细</h3><span class="hint">订阅开始 · 产品 · 交易号末6位 · 退订原因</span></div>
+        <div style="overflow:auto"><table id="detailTable"></table></div>
+      </div>
+    </section>
+
+    <section id="view-promo" class="hidden">
+      <div class="section-head"><h2>推广链接</h2><span class="hint">ct = 渠道代码，与 Apple 营销活动一致</span></div>
+      <div class="card">
+        <div class="card-h"><h3>本渠道推广链接</h3><span class="tag green">可直接投放</span></div>
+        <div class="promo-url" id="promoUrl">—</div>
+        <div class="promo-acts"><button class="btn primary" id="copyPromo">复制推广链接</button><a class="btn ghost" id="openPromo" target="_blank">打开预览 ↗</a></div>
+        <div class="hint" id="promoMeta"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>
