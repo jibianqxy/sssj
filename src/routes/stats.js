@@ -3,6 +3,20 @@ import { db } from '../db.js';
 import { ok } from '../http.js';
 
 const ZERO = { clicks: 0, installs: 0, trials: 0, subs: 0, cancels: 0 };
+
+/* 渠道树：自身 + 全部子渠道（code = 父_后缀）。LIKE 转义 _ 与 %。 */
+const likeEscape = s => s.replace(/[_%\\]/g, c => '\\' + c);
+function treeChannels(ch) {
+  return db.prepare(`SELECT code,name,status FROM channel_account
+    WHERE code=? OR code LIKE ? ESCAPE '\\' ORDER BY code`).all(ch, likeEscape(ch) + '\\_%');
+}
+function sumIds(rowsByIds) {
+  return rowsByIds.reduce((a, r) => {
+    for (const k of Object.keys(ZERO)) a[k] += Number(r[k] || 0);
+    return a;
+  }, { ...ZERO });
+}
+
 function sum(rows) {
   return rows.reduce((a, r) => {
     for (const k of Object.keys(ZERO)) a[k] += Number(r[k] || 0);
@@ -10,7 +24,8 @@ function sum(rows) {
   }, { ...ZERO });
 }
 
-/* GET /api/v1/channel/stats —— 只读 metric_hourly，不扫明细。channel_id 从 token 取。 */
+/* GET /api/v1/channel/stats —— 只读 metric_hourly，不扫明细。
+   渠道树口径：本渠道 + 全部子渠道（hongkong_1 等）自动汇总，breakdown 给出各渠道独立数。 */
 export function stats(req, res) {
   const ch = req.channelId;
   const q = req._query || new URLSearchParams();
@@ -18,24 +33,44 @@ export function stats(req, res) {
   const today = new Date().toISOString().slice(0, 10);
   const monthStart = today.slice(0, 8) + '01';
 
-  const todayRows = db.prepare('SELECT * FROM metric_hourly WHERE channel_id=? AND dt=?').all(ch, today);
-  const monthRows = db.prepare('SELECT * FROM metric_hourly WHERE channel_id=? AND dt>=? AND dt<=?').all(ch, monthStart, today);
-  const rangeRows = db.prepare('SELECT * FROM metric_hourly WHERE channel_id=? AND dt>=? AND dt<=?').all(ch, from, to);
+  const tree = treeChannels(ch);
+  const ids = tree.map(t => t.code);
+  const ph = ids.map(() => '?').join(',');
 
-  // 有效订阅存量：扣款成功且有归属、未退订；退订即无归属
+  const todayRows = db.prepare(`SELECT * FROM metric_hourly WHERE channel_id IN (${ph}) AND dt=?`).all(...ids, today);
+  const monthRows = db.prepare(`SELECT * FROM metric_hourly WHERE channel_id IN (${ph}) AND dt>=? AND dt<=?`).all(...ids, monthStart, today);
+  const rangeRows = db.prepare(`SELECT * FROM metric_hourly WHERE channel_id IN (${ph}) AND dt>=? AND dt<=?`).all(...ids, from, to);
+
   const active = db.prepare(`SELECT COUNT(*) n FROM subscription_binding
-    WHERE channel_id=? AND status='active' AND paid_start IS NOT NULL`).get(ch).n;
+    WHERE channel_id IN (${ph}) AND status='active' AND paid_start IS NOT NULL`).get(...ids).n;
 
-  const series = rangeRows.map(r => ({
-    ts: `${r.dt}T${String(r.hour).padStart(2, '0')}:00:00Z`,
-    clicks: r.clicks, installs: r.installs, trials: r.trials, subs: r.subs, cancels: r.cancels,
-  })).sort((a, b) => a.ts.localeCompare(b.ts));
+  // 小时序列：整树按小时合并
+  const byHour = new Map();
+  for (const r of rangeRows) {
+    const ts = `${r.dt}T${String(r.hour).padStart(2, '0')}:00:00Z`;
+    const cur = byHour.get(ts) || { ts, ...ZERO };
+    for (const k of Object.keys(ZERO)) cur[k] += Number(r[k] || 0);
+    byHour.set(ts, cur);
+  }
+  const series = [...byHour.values()].sort((a, b) => a.ts.localeCompare(b.ts));
+
+  // 明细：每个渠道独立计数（含自身）
+  const breakdown = tree.map(t => {
+    const id = [t.code];
+    const ph1 = '?';
+    const bt = db.prepare(`SELECT * FROM metric_hourly WHERE channel_id IN (${ph1}) AND dt=?`).all(...id, today);
+    const bm = db.prepare(`SELECT * FROM metric_hourly WHERE channel_id IN (${ph1}) AND dt>=? AND dt<=?`).all(...id, monthStart, today);
+    const ba = db.prepare(`SELECT COUNT(*) n FROM subscription_binding WHERE channel_id IN (${ph1}) AND status='active' AND paid_start IS NOT NULL`).get(...id).n;
+    return { code: t.code, name: t.name, is_self: t.code === ch, status: t.status, today: sum(bt), month: sum(bm), active_subscriptions: ba };
+  });
 
   return ok(res, {
     channel_id: ch,
     today: sum(todayRows),
     month: sum(monthRows),
     active_subscriptions: active,
+    sub_channels: ids.length - 1,
+    breakdown,
     series,
     updated_at: new Date().toISOString(),
   });
@@ -45,17 +80,25 @@ export function stats(req, res) {
 export function settlement(req, res) {
   const ch = req.channelId;
   const month = (req._query.get('month') || new Date().toISOString().slice(0, 7)) + '-01';
-  const rows = db.prepare('SELECT * FROM settlement_monthly WHERE settle_month=? AND channel_id=? ORDER BY model').all(month, ch);
-  // 明细：该渠道绑定，含订阅开始日、产品名、交易号末6位、退订原因
-  const details = db.prepare(`SELECT b.original_transaction_id, b.product_id, b.plan_type, b.status,
+  const ids = treeChannels(ch).map(t => t.code);
+  const ph = ids.map(() => '?').join(',');
+  const rows = db.prepare(`SELECT * FROM settlement_monthly WHERE settle_month=? AND channel_id IN (${ph}) ORDER BY channel_id, model`).all(month, ...ids);
+  const items = rows.map(r => ({ ...r }));
+  const selfItems = items.filter(i => i.channel_id === ch);
+  const subsItems = items.filter(i => i.channel_id !== ch);
+  // 明细：整树绑定，含订阅开始日、产品名、交易号末6位、退订原因、归属渠道
+  const details = db.prepare(`SELECT b.channel_id, b.original_transaction_id, b.product_id, b.plan_type, b.status,
       b.paid_start, b.trial_start, b.end_at, e.notification_type AS cancel_reason, e.cancel_kind
     FROM subscription_binding b
     LEFT JOIN sub_event e ON e.original_transaction_id=b.original_transaction_id AND e.cancel_kind IS NOT NULL
-    WHERE b.channel_id=? AND b.paid_start IS NOT NULL
-    ORDER BY b.paid_start DESC LIMIT 500`).all(ch);
+    WHERE b.channel_id IN (${ph}) AND b.paid_start IS NOT NULL
+    ORDER BY b.paid_start DESC LIMIT 500`).all(...ids);
   return ok(res, {
     settle_month: month, channel_id: ch,
-    items: rows.map(r => ({ ...r })),
+    sub_channels: ids.length - 1,
+    items: selfItems,
+    subs_items: subsItems,
+    total: items.reduce((s, i) => s + i.amount, 0),
     details: details.map(d => ({
       ...d,
       txn_tail: d.original_transaction_id.slice(-6),

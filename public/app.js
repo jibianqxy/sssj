@@ -57,7 +57,7 @@ async function doOpLogin() {
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => {
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
   b.classList.add('active'); VIEW = b.dataset.view;
-  ['dashboard', 'settlement', 'promo', 'account', 'channels'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== VIEW); });
+  ['dashboard', 'settlement', 'promo', 'account', 'channels', 'subchannels'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== VIEW); });
   loadView();
 });
 
@@ -81,6 +81,7 @@ function loadView() {
   if (VIEW === 'dashboard') loadDashboard();
   else if (VIEW === 'settlement') { $('#monthInput').value = MONTH; loadSettlement(); }
   else if (VIEW === 'channels') loadChannels();
+  else if (VIEW === 'subchannels') loadSubs();
   else loadPromo();
 }
 
@@ -95,6 +96,12 @@ async function loadDashboard() {
       card('点击', d.month.clicks) + card('下载', d.month.installs) + card('试用', d.month.trials) +
       card('订阅', d.month.subs) + card('当前有效订阅', d.active_subscriptions, '扣款成功归属 · 退订无归属');
     $('#updTime').textContent = new Date(d.updated_at).toLocaleTimeString('zh-CN');
+    const bd = d.breakdown || [];
+    $('#subBreakdownCard').classList.toggle('hidden', bd.length <= 1);
+    if (bd.length > 1) {
+      $('#subBreakdown').innerHTML = '<thead><tr><th>渠道</th><th>今日点击</th><th>今日下载</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>状态</th></tr></thead><tbody>' +
+        bd.map(x => `<tr><td>${x.is_self ? '<b>' + esc(x.code) + '（本渠道）</b>' : esc(x.code)}</td><td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.today.subs}</td><td>${x.month.subs}</td><td>${x.active_subscriptions}</td><td>${x.status === 'active' ? '正常' : '已停用'}</td></tr>`).join('') + '</tbody>';
+    }
     drawChart(d.series);
   } catch (e) { logoutOnError(e); }
 }
@@ -133,11 +140,13 @@ async function loadSettlement() {
         <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e2e8f0"><span>月付订阅 <small style="color:#94a3b8">${m?.period_count||0} 单 × ${money(m?.unit_price)} · 12期封顶</small></span><b>${money(m?.amount)}</b></div>
         <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e2e8f0"><span>年付订阅 <small style="color:#94a3b8">净收入 ${money(y?.gross_net_revenue)} × ${((y?.rate||0)*100).toFixed(1)}%</small></span><b>${money(y?.amount)}</b></div>
         <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e2e8f0"><span>退款冲减 <small style="color:#94a3b8">政策不冲减</small></span><span>—</span></div>
-        <div style="display:flex;justify-content:space-between;padding:12px 0;font-size:16px"><b>合计应结</b><b style="color:#4f46e5">${money(d.items.reduce((s,i)=>s+i.amount,0))}</b></div>
+        ${(d.subs_items || []).length ? d.subs_items.map(i => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e2e8f0"><span>子渠道 ${esc(i.channel_id)} · ${i.model === 'per_month' ? '月付' : '年付'} <small style="color:#94a3b8">${money(i.amount)}</small></span><b>${money(i.amount)}</b></div>`).join('') : ''}
+        <div style="display:flex;justify-content:space-between;padding:12px 0;font-size:16px"><b>合计应结${(d.subs_items || []).length ? '（含子渠道）' : ''}</b><b style="color:#4f46e5">${money(d.total != null ? d.total : d.items.reduce((s,i)=>s+i.amount,0))}</b></div>
         <div style="font-size:11px;color:#94a3b8;margin-top:8px">状态：${m?.status||y?.status||'未出账'} · 年付成交落 M+2 月结算单 · 币种 ${cur}</div>
       </div>`;
-    $('#detailTable').innerHTML = '<thead><tr><th>产品</th><th>形态</th><th>订阅开始</th><th>交易号末6位</th><th>状态</th><th>退订原因</th></tr></thead><tbody>' +
-      d.details.map(x => `<tr><td>${x.product_name}</td><td>${x.plan_type||'—'}</td><td>${(x.paid_start||'').slice(0,10)}</td><td>···${x.txn_tail}</td><td>${x.status}</td><td>${x.cancel_reason||'—'}</td></tr>`).join('') + '</tbody>';
+    const hasSubs = (d.subs_items || []).length > 0;
+    $('#detailTable').innerHTML = '<thead><tr>' + (hasSubs ? '<th>归属渠道</th>' : '') + '<th>产品</th><th>形态</th><th>订阅开始</th><th>交易号末6位</th><th>状态</th><th>退订原因</th></tr></thead><tbody>' +
+      d.details.map(x => `<tr>${hasSubs ? '<td>' + esc(x.channel_id) + '</td>' : ''}<td>${x.product_name}</td><td>${x.plan_type||'—'}</td><td>${(x.paid_start||'').slice(0,10)}</td><td>···${x.txn_tail}</td><td>${x.status}</td><td>${x.cancel_reason||'—'}</td></tr>`).join('') + '</tbody>';
   } catch (e) { toast(e.message); }
 }
 
@@ -242,3 +251,49 @@ $('#savePwdBtn').onclick = async () => {
 /* 启动时若有 token 直接进后台 */
 if (OP_TOKEN_LOCAL) { TOKEN = OP_TOKEN_LOCAL; IS_OP = true; }
 if (TOKEN) { if (IS_OP) enterAsOp(); else enter(); }
+
+
+/* ==================== 子渠道自助管理 ==================== */
+let SUBS = [];
+async function loadSubs() {
+  try {
+    const d = await api('/api/v1/me/subchannels');
+    SUBS = d.items || [];
+    const rows = SUBS.map(x => {
+      const acts = x.is_self ? '<span class="hint">父渠道（本渠道）</span>'
+        : `<button class="btn ghost small" data-subact="reset" data-code="${esc(x.code)}">重置密码</button>
+           <button class="btn ghost small" data-subact="${x.status === 'active' ? 'disable' : 'enable'}" data-code="${esc(x.code)}">${x.status === 'active' ? '停用' : '启用'}</button>
+           <button class="btn ghost small" data-subact="delete" data-code="${esc(x.code)}">删除</button>`;
+      return `<tr><td><b>${esc(x.code)}</b>${x.is_self ? '' : `<br><span class="hint">短链 ${esc(x.shortUrl || '')}</span>`}</td><td>${esc(x.name)}</td><td>${esc(x.region)}</td><td>${esc(x.currency)}</td><td>${x.status === 'active' ? '<span class="tag green">正常</span>' : '<span class="tag">已停用</span>'}</td><td>${(x.created_at || '').slice(0, 10)}</td><td>${acts}</td></tr>`;
+    }).join('');
+    $('#subTable').innerHTML = '<thead><tr><th>代码 / 短链</th><th>名称</th><th>区域</th><th>币种</th><th>状态</th><th>创建日期</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody>';
+  } catch (e) { toast(e.message); }
+}
+$('#createSubBtn').onclick = async () => {
+  $('#subErr').textContent = '';
+  try {
+    const d = await api('/api/v1/me/subchannels', { method: 'POST', body: JSON.stringify({
+      suffix: $('#subSuffix').value.trim(), name: $('#subName').value.trim(), password: $('#subPwd').value }) });
+    toast('子渠道 ' + d.code + ' 已创建');
+    $('#subSuffix').value = ''; $('#subName').value = ''; $('#subPwd').value = '';
+    loadSubs();
+  } catch (e) { $('#subErr').textContent = e.message; }
+};
+$('#subTable').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-subact]');
+  if (!b) return;
+  const code = b.dataset.code, act = b.dataset.subact;
+  try {
+    if (act === 'reset') {
+      const pwd = prompt('给 ' + code + ' 设置新密码（至少 8 位）');
+      if (!pwd) return;
+      await api('/api/v1/me/subchannels/' + encodeURIComponent(code) + '/password', { method: 'POST', body: JSON.stringify({ password: pwd }) });
+      toast('已重置 ' + code + ' 的密码');
+    } else {
+      if (act === 'delete' && !confirm('确定删除 ' + code + '？已产生数据的子渠道会被拒绝删除。')) return;
+      await api('/api/v1/me/subchannels/' + encodeURIComponent(code) + '/toggle', { method: 'POST', body: JSON.stringify({ action: act }) });
+      toast(act === 'delete' ? '已删除' : act === 'disable' ? '已停用' : '已启用');
+    }
+    loadSubs();
+  } catch (e2) { toast(e2.message); }
+});

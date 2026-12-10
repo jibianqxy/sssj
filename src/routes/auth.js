@@ -142,3 +142,104 @@ export async function savePromoCfg(req, res) {
   setConfig('short_domain', domain);
   return ok(res, { app_id: getConfig('app_id'), pt: getConfig('pt'), short_domain: getConfig('short_domain') });
 }
+
+/* ==================== 子渠道（推广渠道自助，按需创建） ====================
+   规则：
+   - 子渠道代码 = 父渠道代码 + '_' + 后缀（如 hongkong_1），全小写 [a-z0-9_]，总长 ≤30
+   - 区域 / 币种 / pt 自动继承父渠道；费率继承父渠道当前生效档
+   - 子渠道是独立 channel_id：独立 ct、独立短链、独立计数；父渠道看板自动汇总
+   - 已产生业务数据的子渠道不可删除，只能停用（防止单方面抹账） */
+const likeEscape = s => s.replace(/[_%\\]/g, c => '\\' + c);
+
+export function listSubChannels(req, res) {
+  const p = req.channelId;
+  const rows = db.prepare(`SELECT code,name,region,currency,status,created_at FROM channel_account
+    WHERE code=? OR code LIKE ? ESCAPE '\\' ORDER BY code`).all(p, likeEscape(p) + '\\_%');
+  return ok(res, {
+    parent: p,
+    items: rows.map(r => ({
+      ...r,
+      is_self: r.code === p,
+      appStoreUrl: appStoreUrl(r.code),
+      shortUrl: shortUrl(r.code),
+    })),
+  });
+}
+
+export async function createSubChannel(req, res) {
+  const p = req.channelId;
+  const parent = db.prepare('SELECT * FROM channel_account WHERE code=?').get(p);
+  if (!parent) return fail(res, 403, '父渠道不存在', 403);
+  const b = parseJson(req._body || '{}') || {};
+  const suffix = String(b.suffix || '').trim().toLowerCase();
+  if (!/^[a-z0-9_]{1,20}$/.test(suffix)) return fail(res, 400, '子渠道后缀须为 [a-z0-9_]，最长 20 字符');
+  const code = p + '_' + suffix;
+  if (code.length > 30) return fail(res, 400, '完整代码超长：' + code + '（≤30 字符）');
+  if (db.prepare('SELECT code FROM channel_account WHERE code=?').get(code)) return fail(res, 409, '渠道代码已存在：' + code);
+  const pwd = String(b.password || '');
+  if (pwd.length < 8) return fail(res, 400, '子渠道登录密码至少 8 位');
+  const name = String(b.name || '').trim() || code;
+  const salt = newSalt();
+  db.prepare(`INSERT INTO channel_account(code,name,pwd_salt,pwd_hash,region,currency,pt,scale,unit_price,rate,stock)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(code, name, salt, hashPassword(pwd, salt), parent.region, parent.currency, parent.pt, 1, 0, 0, 0);
+  // 费率继承：复制父渠道当前生效档（幂等：先清孤儿配置行再插入）
+  const today = new Date().toISOString().slice(0, 10);
+  db.prepare('DELETE FROM commission_config WHERE channel_id=?').run(code);
+  const rates = db.prepare(`SELECT model,unit_price,rate,currency,cap_months FROM commission_config
+    WHERE channel_id=? AND effective_to IS NULL`).all(p);
+  for (const r of rates) {
+    db.prepare(`INSERT OR REPLACE INTO commission_config(channel_id,model,unit_price,rate,currency,cap_months,effective_from)
+      VALUES(?,?,?,?,?,?,?)`).run(code, r.model, r.unit_price, r.rate, parent.currency, r.cap_months || 12, today);
+  }
+  db.prepare('INSERT INTO security_log(ts,kind,detail) VALUES(?,?,?)')
+    .run(new Date().toISOString(), 'subchannel_created', p + ' -> ' + code + ' by channel self-service');
+  return ok(res, { code, name, region: parent.region, currency: parent.currency, password: pwd,
+    appStoreUrl: appStoreUrl(code), shortUrl: shortUrl(code), rates_inherited: rates.length });
+}
+
+export async function resetSubPassword(req, res) {
+  const p = req.channelId;
+  const code = String(req.params.code || '');
+  if (code === p || !code.startsWith(p + '_')) return fail(res, 403, '只能管理自己的子渠道');
+  if (!db.prepare('SELECT code FROM channel_account WHERE code=?').get(code)) return fail(res, 404, '子渠道不存在');
+  const b = parseJson(req._body || '{}') || {};
+  const pwd = String(b.password || '');
+  if (pwd.length < 8) return fail(res, 400, '密码至少 8 位');
+  const salt = newSalt();
+  db.prepare('UPDATE channel_account SET pwd_salt=?, pwd_hash=? WHERE code=?').run(salt, hashPassword(pwd, salt), code);
+  db.prepare('INSERT INTO security_log(ts,kind,detail) VALUES(?,?,?)')
+    .run(new Date().toISOString(), 'subchannel_pwd_reset', p + ' reset password of ' + code);
+  return ok(res, { code, password_reset: true });
+}
+
+export function toggleSubChannel(req, res) {
+  const p = req.channelId;
+  const code = String(req.params.code || '');
+  const action = String((req._bodyObj || {}).action || '');
+  if (code === p || !code.startsWith(p + '_')) return fail(res, 403, '只能管理自己的子渠道');
+  const row = db.prepare('SELECT code,status FROM channel_account WHERE code=?').get(code);
+  if (!row) return fail(res, 404, '子渠道不存在');
+  if (action === 'disable') {
+    db.prepare(`UPDATE channel_account SET status='paused' WHERE code=?`).run(code);
+  } else if (action === 'enable') {
+    db.prepare(`UPDATE channel_account SET status='active' WHERE code=?`).run(code);
+  } else if (action === 'delete') {
+    const hasData =
+      db.prepare('SELECT 1 FROM metric_hourly WHERE channel_id=? LIMIT 1').get(code) ||
+      db.prepare('SELECT 1 FROM subscription_binding WHERE channel_id=? LIMIT 1').get(code) ||
+      db.prepare('SELECT 1 FROM install_log WHERE channel_id=? LIMIT 1').get(code) ||
+      db.prepare('SELECT 1 FROM settlement_monthly WHERE channel_id=? LIMIT 1').get(code);
+    if (hasData) return fail(res, 409, '该子渠道已产生业务数据，只能停用，不能删除');
+    db.prepare('DELETE FROM channel_account WHERE code=?').run(code);
+    db.prepare('DELETE FROM commission_config WHERE channel_id=?').run(code);
+    db.prepare('INSERT INTO security_log(ts,kind,detail) VALUES(?,?,?)')
+      .run(new Date().toISOString(), 'subchannel_deleted', p + ' -> ' + code);
+    return ok(res, { code, deleted: true });
+  } else {
+    return fail(res, 400, 'action 须为 disable / enable / delete');
+  }
+  db.prepare('INSERT INTO security_log(ts,kind,detail) VALUES(?,?,?)')
+    .run(new Date().toISOString(), 'subchannel_' + action, p + ' -> ' + code);
+  return ok(res, { code, action });
+}

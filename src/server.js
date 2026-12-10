@@ -37,6 +37,12 @@ router.get('/api/v1/channels', auth.listChannels);
 router.post('/api/v1/channels', async (req, res) => { req._body = await readBody(req); auth.saveChannel(req, res); });
 router.delete('/api/v1/channels/:code', auth.deleteChannel);
 
+/* 子渠道自助管理（推广渠道登录后按需创建） */
+router.get('/api/v1/me/subchannels', needAuth(auth.listSubChannels));
+router.post('/api/v1/me/subchannels', async (req, res) => { req._body = await readBody(req); needAuth(auth.createSubChannel)(req, res); });
+router.post('/api/v1/me/subchannels/:code/password', async (req, res) => { req._body = await readBody(req); needAuth(auth.resetSubPassword)(req, res); });
+router.post('/api/v1/me/subchannels/:code/toggle', async (req, res) => { const t = await readBody(req); req._body = t; req._bodyObj = parseJson(t); needAuth(auth.toggleSubChannel)(req, res); });
+
 /* 采集（上报需 HMAC，短链已在上） */
 router.post('/api/v1/install/report', async (req, res) => { req._body = await readBody(req); collect.installReport(req, res); });
 router.post('/api/v1/user/register', needAuth(async (req, res) => { req._body = await readBody(req); collect.registerUser(req, res); }));
