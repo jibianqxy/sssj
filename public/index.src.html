@@ -11,11 +11,20 @@
 <div id="loginView" class="login-wrap">
   <div class="login-card">
     <h1>订阅渠道数据后台</h1>
-    <p class="sub">渠道代码 + 密码登录 · 数据来自真实采集与 Apple 通知</p>
-    <div class="field"><label>渠道代码（= Apple Campaign Token）</label><input id="codeInput" placeholder="例如 hongkong" autocomplete="off"></div>
-    <div class="field"><label>密码</label><input id="pwdInput" type="password" placeholder="后台登录密码"></div>
-    <div class="err" id="loginErr"></div>
-    <button class="btn primary" id="loginBtn">渠道登录</button>
+    <p class="sub">数据来自真实采集与 Apple 通知</p>
+    <div class="ltabs"><button class="lt on" id="tabCh">渠道登录</button><button class="lt" id="tabOp">运营登录</button></div>
+    <div id="chBox">
+      <div class="field"><label>渠道代码（= Apple Campaign Token）</label><input id="codeInput" placeholder="例如 hongkong" autocomplete="off"></div>
+      <div class="field"><label>密码</label><input id="pwdInput" type="password" placeholder="后台登录密码"></div>
+      <div class="err" id="loginErr"></div>
+      <button class="btn primary" id="loginBtn">渠道登录</button>
+    </div>
+    <div id="opBox" class="hidden">
+      <div class="field"><label>运营令牌</label><input id="opTokenInput" type="password" placeholder="输入运营令牌"></div>
+      <div class="err" id="opErr"></div>
+      <button class="btn primary" id="opLoginBtn">运营登录</button>
+      <div class="hint" style="margin-top:8px">登录后本浏览器将保持运营登录态，下次直进无需再输。</div>
+    </div>
   </div>
 </div>
 

@@ -66,6 +66,9 @@ th{color:var(--ink3);font-weight:600;background:#f8fafc}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .region-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:16px}
+.ltabs{display:flex;gap:8px;margin-bottom:16px}
+.lt{flex:1;padding:9px;border:1px solid var(--line);background:#fff;border-radius:9px;font-size:13px;color:var(--ink2);cursor:pointer}
+.lt.on{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
 .region-card{border:1px solid var(--line);border-radius:11px;padding:14px;background:#fcfdff}
 .region-card h4{margin:0 0 10px;font-size:13px;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
 .region-card .rcount{font-size:11px;color:var(--ink3);font-weight:400}
@@ -86,11 +89,20 @@ th{color:var(--ink3);font-weight:600;background:#f8fafc}
 <div id="loginView" class="login-wrap">
   <div class="login-card">
     <h1>订阅渠道数据后台</h1>
-    <p class="sub">渠道代码 + 密码登录 · 数据来自真实采集与 Apple 通知</p>
-    <div class="field"><label>渠道代码（= Apple Campaign Token）</label><input id="codeInput" placeholder="例如 hongkong" autocomplete="off"></div>
-    <div class="field"><label>密码</label><input id="pwdInput" type="password" placeholder="后台登录密码"></div>
-    <div class="err" id="loginErr"></div>
-    <button class="btn primary" id="loginBtn">渠道登录</button>
+    <p class="sub">数据来自真实采集与 Apple 通知</p>
+    <div class="ltabs"><button class="lt on" id="tabCh">渠道登录</button><button class="lt" id="tabOp">运营登录</button></div>
+    <div id="chBox">
+      <div class="field"><label>渠道代码（= Apple Campaign Token）</label><input id="codeInput" placeholder="例如 hongkong" autocomplete="off"></div>
+      <div class="field"><label>密码</label><input id="pwdInput" type="password" placeholder="后台登录密码"></div>
+      <div class="err" id="loginErr"></div>
+      <button class="btn primary" id="loginBtn">渠道登录</button>
+    </div>
+    <div id="opBox" class="hidden">
+      <div class="field"><label>运营令牌</label><input id="opTokenInput" type="password" placeholder="输入运营令牌"></div>
+      <div class="err" id="opErr"></div>
+      <button class="btn primary" id="opLoginBtn">运营登录</button>
+      <div class="hint" style="margin-top:8px">登录后本浏览器将保持运营登录态，下次直进无需再输。</div>
+    </div>
   </div>
 </div>
 
@@ -261,7 +273,31 @@ async function doLogin() {
     enter();
   } catch (e) { $('#loginErr').textContent = e.message; }
 }
-$('#logoutBtn').onclick = () => { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(OP_KEY); CH = null; IS_OP = false; $('#navChannels').classList.add('hidden'); $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); };
+$('#logoutBtn').onclick = () => { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(OP_KEY); CH = null; IS_OP = false; $('#navChannels').classList.add('hidden'); $('#navOverview').classList.add('hidden'); $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); };
+
+/* 登录框双模式：渠道 / 运营（运营输一次令牌后本浏览器保持登录态） */
+function switchLogin(ch) {
+  $('#tabCh').classList.toggle('on', ch); $('#tabOp').classList.toggle('on', !ch);
+  $('#chBox').classList.toggle('hidden', !ch); $('#opBox').classList.toggle('hidden', ch);
+  $('#loginErr').textContent = ''; $('#opErr').textContent = '';
+}
+$('#tabCh').onclick = () => switchLogin(true);
+$('#tabOp').onclick = () => switchLogin(false);
+$('#opLoginBtn').onclick = doOpLogin;
+$('#opTokenInput').addEventListener('keydown', e => { if (e.key === 'Enter') doOpLogin(); });
+async function doOpLogin() {
+  $('#opErr').textContent = '';
+  const op = $('#opTokenInput').value.trim();
+  if (!op) { $('#opErr').textContent = '请输入运营令牌'; return; }
+  TOKEN = op; // 运营管理接口用 OP_TOKEN 鉴权
+  try {
+    await api('/api/v1/channels'); // 验证令牌有效
+    OP_TOKEN_LOCAL = op; localStorage.setItem(OP_KEY, op); IS_OP = true; CH = null;
+    $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
+    $('#chMeta').textContent = '运营管理';
+    enterAsOp();
+  } catch (e) { TOKEN = ''; $('#opErr').textContent = '令牌无效：' + e.message; }
+}
 
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => {
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));

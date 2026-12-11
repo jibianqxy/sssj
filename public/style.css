@@ -57,6 +57,9 @@ th{color:var(--ink3);font-weight:600;background:#f8fafc}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .region-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:16px}
+.ltabs{display:flex;gap:8px;margin-bottom:16px}
+.lt{flex:1;padding:9px;border:1px solid var(--line);background:#fff;border-radius:9px;font-size:13px;color:var(--ink2);cursor:pointer}
+.lt.on{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
 .region-card{border:1px solid var(--line);border-radius:11px;padding:14px;background:#fcfdff}
 .region-card h4{margin:0 0 10px;font-size:13px;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
 .region-card .rcount{font-size:11px;color:var(--ink3);font-weight:400}

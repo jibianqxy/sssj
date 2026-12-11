@@ -34,7 +34,31 @@ async function doLogin() {
     enter();
   } catch (e) { $('#loginErr').textContent = e.message; }
 }
-$('#logoutBtn').onclick = () => { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(OP_KEY); CH = null; IS_OP = false; $('#navChannels').classList.add('hidden'); $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); };
+$('#logoutBtn').onclick = () => { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(OP_KEY); CH = null; IS_OP = false; $('#navChannels').classList.add('hidden'); $('#navOverview').classList.add('hidden'); $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); };
+
+/* 登录框双模式：渠道 / 运营（运营输一次令牌后本浏览器保持登录态） */
+function switchLogin(ch) {
+  $('#tabCh').classList.toggle('on', ch); $('#tabOp').classList.toggle('on', !ch);
+  $('#chBox').classList.toggle('hidden', !ch); $('#opBox').classList.toggle('hidden', ch);
+  $('#loginErr').textContent = ''; $('#opErr').textContent = '';
+}
+$('#tabCh').onclick = () => switchLogin(true);
+$('#tabOp').onclick = () => switchLogin(false);
+$('#opLoginBtn').onclick = doOpLogin;
+$('#opTokenInput').addEventListener('keydown', e => { if (e.key === 'Enter') doOpLogin(); });
+async function doOpLogin() {
+  $('#opErr').textContent = '';
+  const op = $('#opTokenInput').value.trim();
+  if (!op) { $('#opErr').textContent = '请输入运营令牌'; return; }
+  TOKEN = op; // 运营管理接口用 OP_TOKEN 鉴权
+  try {
+    await api('/api/v1/channels'); // 验证令牌有效
+    OP_TOKEN_LOCAL = op; localStorage.setItem(OP_KEY, op); IS_OP = true; CH = null;
+    $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
+    $('#chMeta').textContent = '运营管理';
+    enterAsOp();
+  } catch (e) { TOKEN = ''; $('#opErr').textContent = '令牌无效：' + e.message; }
+}
 
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => {
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
