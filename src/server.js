@@ -55,6 +55,9 @@ router.get('/api/v1/channel/stats', needAuth((req, res) => { req._query = new UR
 router.get('/api/v1/settlement', needAuth((req, res) => { req._query = new URL(req.url, 'http://x').searchParams; stats.settlement(req, res); }));
 router.post('/api/v1/settlement/lock', async (req, res) => { const t = await readBody(req); req._body = t; req._bodyObj = parseJson(t); stats.lockSettlement(req, res); });
 
+/* 运营总盘（OP_TOKEN 鉴权在 stats.overview 内部） */
+router.get('/api/v1/op/overview', (req, res) => stats.overview(req, res));
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {

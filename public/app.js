@@ -39,7 +39,7 @@ $('#logoutBtn').onclick = () => { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.
 document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => {
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
   b.classList.add('active'); VIEW = b.dataset.view;
-  ['dashboard', 'settlement', 'promo', 'account', 'channels', 'subchannels'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== VIEW); });
+  ['dashboard', 'settlement', 'promo', 'account', 'channels', 'subchannels', 'overview'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== VIEW); });
   loadView();
 });
 
@@ -50,12 +50,13 @@ async function enter() {
   setInterval(() => { if (VIEW === 'dashboard') loadDashboard(); }, 30000);
 }
 function enterAsOp() {
+  $('#navOverview').classList.remove('hidden');
   $('#navChannels').classList.remove('hidden');
   $('#navAccount').classList.add('hidden');
-  VIEW = 'channels';
-  document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.view === 'channels'));
-  ['dashboard', 'settlement', 'promo', 'channels'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== 'channels'); });
-  loadChannels();
+  VIEW = 'overview';
+  document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.view === 'overview'));
+  ['dashboard', 'settlement', 'promo', 'channels', 'overview'].forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('hidden', v !== 'overview'); });
+  loadOverview();
 }
 function logoutOnError(e) { TOKEN = ''; OP_TOKEN_LOCAL = ''; localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(OP_KEY); IS_OP = false; $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); $('#loginErr').textContent = e.message; }
 
@@ -64,8 +65,38 @@ function loadView() {
   else if (VIEW === 'settlement') { $('#monthInput').value = MONTH; loadSettlement(); }
   else if (VIEW === 'channels') loadChannels();
   else if (VIEW === 'subchannels') loadSubs();
+  else if (VIEW === 'overview') loadOverview();
   else loadPromo();
 }
+
+/* 运营总盘：全渠道实时汇总 + 分渠道明细（总包商视角，替代 App Store Connect 看数） */
+async function loadOverview() {
+  try {
+    const d = await api('/api/v1/op/overview');
+    const card = (lab, val, foot) => `<div class="metric"><div class="lab">${lab}</div><div class="val">${fmt(val)}</div><div class="foot">${foot || ''}</div></div>`;
+    $('#ovMetrics').innerHTML =
+      card('点击链接用户数', d.today.clicks, '今日 · 全渠道') + card('下载数（首启设备）', d.today.installs, '今日') +
+      card('免费试用数', d.today.trials, '今日') + card('订阅数', d.today.subs, '今日') +
+      card('取消订阅数', d.today.cancels, '今日（净额）') + card('当前有效订阅', d.active_subscriptions, '全渠道存量 · 扣款成功归属');
+    $('#ovMonthMetrics').innerHTML =
+      card('点击', d.month.clicks) + card('下载', d.month.installs) + card('试用', d.month.trials) +
+      card('订阅', d.month.subs) + card('取消', d.month.cancels, '本月净额');
+    $('#ovTime').textContent = new Date(d.updated_at).toLocaleTimeString('zh-CN');
+    const rows = (d.channels || []).slice().sort((a, b) =>
+      b.active_subscriptions - a.active_subscriptions || b.month.subs - a.month.subs || a.code.localeCompare(b.code));
+    const money = (v, cur) => (cur === 'USD' ? '$' : '¥') + (Number(v || 0) / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+    $('#ovTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
+      rows.map(x => `<tr>
+        <td><b>${esc(x.code)}</b>${x.name ? '<br><span class="hint">' + esc(x.name) + '</span>' : ''}</td>
+        <td>${x.status === 'active' ? '<span class="tag green">正常</span>' : '<span class="tag">停用</span>'}</td>
+        <td>${x.sub_channels || '—'}</td>
+        <td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.today.subs}</td>
+        <td>${x.month.subs}</td><td>${x.active_subscriptions}</td>
+        <td>${money(x.month_settlement, x.currency)}</td><td>${esc(x.currency || '—')}</td>
+      </tr>`).join('') + '</tbody>';
+  } catch (e) { logoutOnError(e); }
+}
+$('#ovRefresh').onclick = loadOverview;
 
 async function loadDashboard() {
   try {

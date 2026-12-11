@@ -33,6 +33,7 @@
     <button class="nav-item" data-view="promo">推广链接</button>
     <button class="nav-item" data-view="subchannels">子渠道</button>
     <button class="nav-item" data-view="account" id="navAccount">账号设置</button>
+    <button class="nav-item hidden" data-view="overview" id="navOverview">运营总览</button>
     <button class="nav-item hidden" data-view="channels" id="navChannels">渠道管理</button>
   </aside>
   <main class="content">
@@ -105,6 +106,20 @@
         <div class="card-h"><h3>子渠道列表</h3></div>
         <div style="overflow:auto"><table id="subTable"></table></div>
       </div>
+    </section>
+
+    <section id="view-overview" class="hidden">
+      <div class="section-head"><h2>运营总览</h2><span class="hint">全渠道实时汇总 · 更新于 <span id="ovTime">—</span> <button class="btn ghost small" id="ovRefresh">刷新</button></span></div>
+      <div class="metrics" id="ovMetrics"></div>
+      <div class="card">
+        <div class="card-h"><h3>本月累计（全渠道）</h3></div>
+        <div class="metrics" id="ovMonthMetrics"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>分渠道明细</h3><span class="hint">整树口径含子渠道 · 结算为当前月快照</span></div>
+        <div style="overflow:auto"><table id="ovTable"></table></div>
+      </div>
+      <div class="note">实时数据以 Apple 通知为准，通常滞后数分钟至一天。结算金额为系统预估，月度出账后以月度结算单为准。跨币种渠道各自结算，不合并汇总。</div>
     </section>
 
     <section id="view-channels" class="hidden">

@@ -123,3 +123,47 @@ function authOp(req) {
   if (!op) return false;
   return (req.headers['authorization'] || '') === 'Bearer ' + op;
 }
+
+/* GET /api/v1/op/overview —— 运营总盘（总包商视角）：
+   全渠道实时汇总指标 + 分渠道明细（整树口径，含子渠道），替代去 App Store Connect 看数。 */
+export function overview(req, res) {
+  if (!authOp(req)) return res.writeHead(403).end(JSON.stringify({ code: 403, msg: '需要运营令牌' }));
+  const today = new Date().toISOString().slice(0, 10);
+  const monthStart = today.slice(0, 8) + '01';
+  const settleMonth = today.slice(0, 7) + '-01';
+
+  const parents = db.prepare(`SELECT code,name,status,currency FROM channel_account
+    WHERE parent_code IS NULL ORDER BY code`).all();
+  const subCounts = Object.fromEntries(db.prepare(
+    `SELECT parent_code p, COUNT(*) n FROM channel_account WHERE parent_code IS NOT NULL GROUP BY parent_code`
+  ).all().map(r => [r.p, r.n]));
+
+  const channels = [];
+  let grandActive = 0;
+  for (const p of parents) {
+    const ids = [p.code, ...db.prepare(`SELECT code FROM channel_account WHERE parent_code=?`).all(p.code).map(r => r.code)];
+    const ph = ids.map(() => '?').join(',');
+    const td = sum(db.prepare(`SELECT * FROM metric_hourly WHERE channel_id IN (${ph}) AND dt=?`).all(...ids, today));
+    const mo = sum(db.prepare(`SELECT * FROM metric_hourly WHERE channel_id IN (${ph}) AND dt>=? AND dt<=?`).all(...ids, monthStart, today));
+    const act = db.prepare(`SELECT COUNT(*) n FROM subscription_binding
+      WHERE channel_id IN (${ph}) AND status='active' AND paid_start IS NOT NULL`).get(...ids).n;
+    const settle = db.prepare(`SELECT COALESCE(SUM(amount),0) s FROM settlement_monthly
+      WHERE settle_month=? AND channel_id IN (${ph})`).get(settleMonth, ...ids).s;
+    channels.push({
+      code: p.code, name: p.name, status: p.status, currency: p.currency,
+      sub_channels: subCounts[p.code] || 0,
+      today: td, month: mo, active_subscriptions: act,
+      month_settlement: settle,
+    });
+    grandActive += act;
+  }
+  // 全盘今日/本月：直接对全表汇总（含停用渠道），与明细各自独立计算
+  const gToday = sum(db.prepare(`SELECT * FROM metric_hourly WHERE dt=?`).all(today));
+  const gMonth = sum(db.prepare(`SELECT * FROM metric_hourly WHERE dt>=? AND dt<=?`).all(monthStart, today));
+
+  return ok(res, {
+    today: gToday, month: gMonth, active_subscriptions: grandActive,
+    channels, settle_month: settleMonth,
+    updated_at: new Date().toISOString(),
+  });
+}
