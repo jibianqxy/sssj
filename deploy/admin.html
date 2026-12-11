@@ -1394,15 +1394,13 @@
     $('#vChan').classList.toggle('on', v === 'chan');
     if (v === 'dir' && !state.dirLoadedAt) loadDir();
     else if (v === 'dir') renderDir();
-    else if (v === 'chan') loadChanData(false);
+    else if (v === 'chan') loadChanData();
   }
 
   /* 渠道数据（仅管理员）：读登录时云端下发的运营令牌，调数据后台总览接口 */
-  let chanLoaded = false;
-  async function loadChanData(force) {
+  async function loadChanData() {
     let t = ''; try { t = localStorage.getItem('admin_op_token') || ''; } catch (_) { }
     if (!t) { $('#chanStat').textContent = '仅管理员可用：请退出后用管理员口令重新登录以开通'; return; }
-    if (chanLoaded && !force) return;
     $('#chanStat').textContent = '加载中…';
     try {
       const r = await fetch('/api/v1/op/overview', { headers: { 'X-Channel-Token': t } });
@@ -1424,7 +1422,6 @@
       $('#chanTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
         rows.map(x => `<tr><td><b>${h(x.code)}</b>${x.name ? ' · ' + h(x.name) : ''}</td><td>${x.status === 'active' ? '正常' : '停用'}</td><td>${x.sub_channels || '—'}</td><td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.today.subs}</td><td>${x.month.subs}</td><td>${x.active_subscriptions}</td><td>${money(x.month_settlement, x.currency)}</td><td>${h(x.currency || '—')}</td></tr>`).join('') + '</tbody>';
       $('#chanStat').textContent = `更新于 ${new Date(d.updated_at).toLocaleTimeString('zh-CN')} · 结算月份 ${d.settle_month || ''}`;
-      chanLoaded = true;
     } catch (e) { $('#chanStat').textContent = '加载失败：' + e.message; }
   }
   $('#vChan').addEventListener('click', () => switchView('chan'));
