@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "5XR6KU4FNL.com.fanhongbao.memorial",
+        "paths": [
+          "/",
+          "/index.html*",
+          "/memorial.html*",
+          "/go/*"
+        ]
+      }
+    ]
+  }
+}
