@@ -9,7 +9,7 @@ let CH = null, IS_OP = false, VIEW = 'dashboard', MONTH = new Date().toISOString
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2200); }
 async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
-  if (TOKEN) headers['X-Channel-Token'] = TOKEN;
+  if (TOKEN) { headers['X-Channel-Token'] = TOKEN; headers['Authorization'] = 'Bearer ' + TOKEN; }
   const sc = new URLSearchParams(location.search).get('sharecode');
   const url = sc ? path + (path.includes('?') ? '&' : '?') + 'sharecode=' + encodeURIComponent(sc) : path;
   const r = await fetch(url, { ...opts, headers });

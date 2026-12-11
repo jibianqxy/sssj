@@ -121,7 +121,10 @@ export function lockSettlement(req, res) {
 function authOp(req) {
   const op = process.env.OP_TOKEN;
   if (!op) return false;
-  return (req.headers['authorization'] || '') === 'Bearer ' + op;
+  /* 前端统一发 X-Channel-Token；兼容 Authorization: Bearer（curl/脚本调试用） */
+  const t = req.headers['x-channel-token'] ||
+    String(req.headers['authorization'] || '').replace(/^Bearer\s+/i, '');
+  return t === op;
 }
 
 /* GET /api/v1/op/overview —— 运营总盘（总包商视角）：
