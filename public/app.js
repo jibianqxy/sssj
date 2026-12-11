@@ -71,7 +71,11 @@ async function enter() {
   try { CH = await api('/api/v1/me'); $('#chMeta').textContent = `${CH.name} · ${CH.region} · ${CH.currency}`; } catch (e) { return logoutOnError(e); }
   $('#navAccount').classList.remove('hidden');
   loadView();
-  setInterval(() => { if (VIEW === 'dashboard') loadDashboard(); }, 30000);
+  /* 白天(8-23点)每小时自动刷一次看板，深夜不刷；打开页面时 loadView 已立即拉一次 */
+  setInterval(() => {
+    const h = new Date().getHours();
+    if (h >= 8 && h < 23 && VIEW === 'dashboard') loadDashboard();
+  }, 60 * 60 * 1000);
 }
 function enterAsOp() {
   $('#navOverview').classList.remove('hidden');
