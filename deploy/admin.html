@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#00305B">
+<meta name="robots" content="noindex,nofollow">
+<title>运营后台 — 记得</title>
+<style>
+  :root{
+    --navy:#00305B;--navy-dark:#00213D;--ink:#1d2530;--cream:#FAF7F3;--sand:#F5EFE7;
+    --sand-deep:#EDE2D4;--gold:#C9A96A;--gray:#6C6F72;
+    --line:rgba(0,48,91,.10);--radius:16px;--red:#B3241B;--green:#1E7B4F;--amber:#B06B12;
+    --serif:"Songti SC","Noto Serif SC","STSong",serif;
+    --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:var(--sans);color:var(--ink);background:var(--cream);line-height:1.6;-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;cursor:pointer;border:0;background:none}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 1.1rem 5rem}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem 0 .9rem;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--cream);z-index:20}
+  .brand{font-family:var(--serif);font-size:1.05rem;color:var(--navy);letter-spacing:.02em}
+  .brand small{display:block;font-family:var(--sans);font-size:.7rem;color:var(--gray);letter-spacing:.14em;margin-top:.15rem}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.3rem;height:34px;padding:0 .85rem;border-radius:999px;font-size:.82rem;background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .btn:active{transform:translateY(1px)}
+  .btn-p{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .btn-r{background:#fff;color:var(--red);border-color:rgba(179,36,27,.35)}
+  .btn-g{background:#fff;color:var(--gray)}
+  .btn-sm{height:30px;font-size:.78rem;padding:0 .7rem}
+  .gate{max-width:420px;margin:12vh auto 0;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.6rem 1.4rem}
+  .gate h1{font-family:var(--serif);font-size:1.2rem;color:var(--navy);margin-bottom:.4rem}
+  .gate p{font-size:.82rem;color:var(--gray);margin-bottom:1rem;line-height:1.7}
+  .gate input{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;padding:0 .9rem;font-size:.95rem;letter-spacing:.05em;margin-top:.55rem}
+  .gate input:first-of-type{margin-top:0}
+  .gate .err{color:var(--red);font-size:.78rem;margin-top:.5rem;display:none}
+  .gate .err.on{display:block}
+  .gate .btn-p{width:100%;height:42px;margin-top:.9rem;border-radius:10px}
+  .tabs{display:flex;gap:.45rem;flex-wrap:wrap;margin:1rem 0}
+  .tab{height:34px;padding:0 .85rem;border-radius:999px;font-size:.82rem;background:#fff;border:1px solid var(--line);color:var(--gray)}
+  .tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .tab b{font-weight:600;margin-left:.25rem}
+  .search{height:36px;border:1px solid var(--line);border-radius:10px;padding:0 .8rem;width:220px;font-size:.85rem;background:#fff}
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.8rem}
+  .hint{font-size:.75rem;color:var(--gray)}
+  .list{display:flex;flex-direction:column;gap:.6rem}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:.85rem .95rem;display:grid;grid-template-columns:1fr auto;gap:.8rem}
+  .card.dead{opacity:.62}
+  .who{font-family:var(--serif);font-size:1.02rem;color:var(--navy);display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+  .meta{font-size:.78rem;color:var(--gray);margin-top:.3rem;line-height:1.75}
+  .meta b{color:var(--ink);font-weight:500}
+  .chips{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.45rem}
+  .chip{font-size:.7rem;padding:.1rem .5rem;border-radius:999px;background:var(--sand);color:var(--gray)}
+  .chip.wait{background:#FDF3E3;color:var(--amber)}
+  .chip.ok{background:#E8F5EE;color:var(--green)}
+  .chip.no{background:#FBEBEA;color:var(--red)}
+  .chip.off{background:#EDEDED;color:#555}
+  .acts{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;justify-content:flex-end;max-width:330px}
+  .replybox{grid-column:1/-1;background:#FAF7F0;border:1px solid var(--line);border-radius:10px;padding:.7rem;display:flex;flex-direction:column;gap:.55rem}
+  .replybox textarea{width:100%;min-height:82px;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;padding:.6rem .7rem;font:inherit;line-height:1.6;resize:vertical;background:#fff;color:var(--ink)}
+  .empty{text-align:center;color:var(--gray);font-size:.85rem;padding:3rem 0}
+  .sheet{position:fixed;inset:0;background:rgba(10,20,30,.5);display:none;z-index:60;align-items:flex-end;justify-content:center}
+  .sheet.on{display:flex}
+  .panel{background:var(--cream);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:1.1rem 1.1rem 1.6rem}
+  @media(min-width:760px){.sheet{align-items:center}.panel{border-radius:18px}}
+  .panel h2{font-family:var(--serif);font-size:1.1rem;color:var(--navy);display:flex;justify-content:space-between;align-items:center}
+  .panel h2 button{font-size:1.4rem;color:var(--gray);line-height:1;padding:.2rem .4rem}
+  .kv{display:grid;grid-template-columns:88px 1fr;gap:.3rem .7rem;font-size:.83rem;margin-top:.8rem}
+  .kv span{color:var(--gray)}
+  .kv b{font-weight:500;word-break:break-all}
+  .shots{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.9rem}
+  .shot{background:#fff;border:1px solid var(--line);border-radius:12px;padding:.5rem;text-align:center}
+  .shot img{width:100%;border-radius:8px;display:block;cursor:zoom-in}
+  .shot em{font-style:normal;font-size:.72rem;color:var(--gray);display:block;margin-top:.35rem}
+  .shot .none{height:90px;display:grid;place-items:center;color:var(--gray);font-size:.78rem}
+  .sec{margin-top:1rem;border-top:1px dashed var(--line);padding-top:.9rem}
+  .sec h3{font-size:.85rem;color:var(--navy);font-weight:600;margin-bottom:.5rem}
+  .sec .row{display:flex;gap:.5rem;flex-wrap:wrap}
+  .panel textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:10px;padding:.6rem .7rem;font-size:.85rem;font-family:inherit;margin-top:.5rem;resize:vertical;background:#fff}
+  .toast{position:fixed;left:50%;bottom:2rem;transform:translateX(-50%);background:rgba(20,30,40,.92);color:#fff;font-size:.82rem;padding:.55rem 1rem;border-radius:999px;opacity:0;transition:opacity .2s;z-index:99;pointer-events:none;max-width:88vw;text-align:center}
+  .toast.on{opacity:1}
+  .viewer{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;z-index:80;align-items:center;justify-content:center;padding:1rem}
+  .viewer.on{display:flex}
+  .viewer img{max-width:100%;max-height:100%;object-fit:contain}
+  .pay-alert{padding:.6rem .85rem;border-radius:10px;font-size:.8rem;line-height:1.6;margin-bottom:.6rem}
+  .pay-alert.amber{background:#FFF7E6;border:1px solid rgba(201,169,106,.45);color:#6B5212}
+  .pay-alert.red{background:#FBEAE7;border:1px solid rgba(179,36,27,.3);color:#7A1B15}
+  /* 已办结的审核只给结论，不再出现可重复点击的审批按钮 */
+  .done{display:inline-flex;align-items:center;gap:.4rem;font-size:.83rem;line-height:1.55;padding:.42rem .75rem;border-radius:10px;background:#fff;border:1px solid var(--line);color:var(--gray)}
+  .done.ok{background:#E8F5EE;border-color:rgba(31,122,74,.25);color:var(--green);font-weight:600}
+  .done.no{background:#FBEBEA;border-color:rgba(179,36,27,.22);color:var(--red)}
+  /* 顶层视图切换：纪念页审核 / 用户名录 */
+  .viewbar{display:flex;gap:.4rem;margin:1rem 0 .2rem}
+  .vbtn{height:38px;padding:0 1.05rem;border-radius:10px;font-size:.86rem;background:#fff;border:1px solid var(--line);color:var(--gray);font-weight:500}
+  .vbtn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .dircard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:.7rem .85rem;display:flex;justify-content:space-between;gap:.7rem;align-items:flex-start}
+  .dircard .dn{font-family:var(--serif);font-size:.98rem;color:var(--navy)}
+  .dircard .dl{font-size:.78rem;color:var(--gray);margin-top:.2rem;line-height:1.7}
+  .dirgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;align-items:start}
+  .dirgrid .dircard .seq{color:var(--navy);font-family:var(--serif);font-size:.98rem;font-weight:700;margin-right:.4rem}
+  @media(max-width:760px){.dirgrid{grid-template-columns:1fr}}
+  .dircard .dr{text-align:right;font-size:.76rem;color:var(--gray);white-space:nowrap}
+  .tag{display:inline-block;font-size:.7rem;padding:.08rem .45rem;border-radius:999px;background:var(--sand);color:var(--gray);margin-left:.3rem}
+  .tag.core{background:#E8F5EE;color:var(--green)}
+  .tag.creator{background:#E8EEF7;color:var(--navy)}
+</style>
+</head>
+<body>
+
+<div class="gate" id="gate">
+  <h1>运营后台</h1>
+  <p>请填写<b>姓名</b>和自己的口令，由云端校验身份（管理员也需填写姓名）。所有审核都会记录操作人。</p>
+  <input id="staffName" placeholder="姓名（必填，请填自己的员工姓名）" autocomplete="username">
+  <input id="pin" type="password" placeholder="口令" autocomplete="current-password">
+  <p class="err" id="pinErr">姓名或口令不对</p>
+  <button class="btn btn-p" id="pinGo">进入</button>
+  <p class="err" id="pinTip" style="color:var(--gray);margin-top:1rem"></p>
+</div>
+
+<div class="gate" id="joinGate" hidden>
+  <h1>加入运营团队</h1>
+  <p>你收到了一条邀请。设置姓名和口令后即可开始处理审核；口令只保存为不可逆摘要。</p>
+  <input id="jName" placeholder="你的姓名（同事会看到这个名字）" autocomplete="name">
+  <input id="jPin" type="password" placeholder="设置口令（至少 6 位）" autocomplete="new-password">
+  <input id="jPin2" type="password" placeholder="再输一次" autocomplete="new-password">
+  <p class="err" id="jErr"></p>
+  <button class="btn btn-p" id="jGo">接受邀请</button>
+  <p class="err" id="jTip" style="color:var(--gray);margin-top:1rem"></p>
+</div>
+
+<div id="app" hidden>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">记得 · 运营后台<small>REMEMBER ME OPS</small></div>
+      <div style="display:flex;gap:.45rem;align-items:center">
+        <span class="hint" id="meName" style="margin-right:.2rem"></span>
+        <a class="btn btn-sm" id="cdBtn" href="/admin/channel/" target="_blank" rel="noopener" style="text-decoration:none">渠道数据</a><button class="btn btn-sm" id="staffBtn">成员</button>
+        <button class="btn btn-sm" id="pinBtn">改口令</button>
+        <button class="btn btn-sm" id="reload">刷新</button>
+        <button class="btn btn-sm btn-g" id="logout">退出</button>
+      </div>
+    </div>
+
+    <div class="viewbar">
+      <button class="vbtn on" data-v="pages" id="vPages">纪念页</button>
+      <button class="vbtn" data-v="dir" id="vDir">名录 / 用户</button>
+    </div>
+
+    <div id="pagesView">
+      <div id="payAlert"></div>
+
+      <div class="tabs" id="tabs"></div>
+
+      <div class="bar">
+        <input class="search" id="kw" placeholder="搜逝者 / 创建人 / ID">
+        <span class="hint" id="stat"></span>
+      </div>
+
+      <div class="list" id="list"></div>
+      <div class="empty" id="empty" hidden>这里没有需要处理的记录</div>
+    </div>
+
+    <div id="dirView" hidden>
+      <div class="tabs" id="dirTabs"></div>
+      <div class="bar">
+        <input class="search" id="dirKw" placeholder="搜姓名 / 手机号 / 关系 / 纪念页">
+        <span class="hint" id="dirStat"></span>
+        <button class="btn btn-sm" id="idleBtn" title="清除注册满7天、无上传、不关联已上线纪念页的空号" style="margin-left:auto;white-space:nowrap">清理空号</button>
+      </div>
+      <div class="list" id="dirList"></div>
+      <div class="empty" id="dirEmpty" hidden>没有匹配的记录</div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+<div class="viewer" id="viewer"><img id="viewerImg" alt=""></div>
+<div class="toast" id="toast"></div>
+
+<script src="assets/store.js?v=f3a1c7d2"></script>
+<script src="assets/cloud.js?v=5a8c1e72"></script>
+<script src="assets/identity.js?v=b28f6c05"></script>
+<script>
+(function () {
+  /* 权限锁（2026-11-13）：共用口令后门已移除，口令校验一律由云端完成。
+     云端按姓名取盐 → 前端 PBKDF2-SHA256(120000) → 云端比对哈希 → 签发 8 小时会话。
+     页面不持有、也不再比对任何口令摘要；改口令走顶部「改口令」入口。 */
+  window.YG_ADMIN = true;   /* 本页所有文档写操作走员工会话通道 */
+  const SKEY = 'yongan.admin.v1';
+  const G = window.YG;
+  const $ = s => document.querySelector(s);
+
+  const state = {
+    rows: [], tab: 'cert', kw: '', cloud: false, loadedAt: 0, owners: {}, staff: [],
+    leads: [],                     /* 预约咨询需求单（首页「预约顾问」提交） */
+    replyId: '', replyDraft: '',   /* 预约咨询回复编辑态 */
+    view: 'pages',                 /* pages | dir */
+    dirTab: 'ident', dirKw: '',    /* 名录：ident 注册用户（所有用户）| tree 创建人·纪念页·亲友 所属树 */
+    idents: [], family: [], dirLoadedAt: 0
+  };
+  const toast = (m, ms) => {
+    const t = $('#toast'); t.textContent = m; t.classList.add('on');
+    clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove('on'), ms || 2200);
+  };
+
+  /* ---------------- 登录与身份（v20261103-77） ----------------
+     为什么要「人」：一个共用口令的后台，审出来的结果查不到责任人。
+     管理员（口令兜底）可以邀请员工；员工用自己的姓名 + 口令登录，
+     之后每一次审核都会写进 doc.audit 的 certBy/payBy + 时间戳，并追加一条操作流水。
+     注意：这仍是「流程工具」，不是权限系统 —— 数据层对匿名开放，
+     真要隔离得靠服务端验签。 */
+  let ME = null;                       /* { id, name, role: 'owner'|'staff' } */
+  const who = () => (ME && ME.name) || '未署名';
+  const myId = () => (ME && ME.id) || '';
+  const isOwner = () => !!(ME && ME.role === 'owner');
+
+  function saveSession() { try { sessionStorage.setItem(SKEY, JSON.stringify(ME)); } catch (_) { } }
+  function readSession() {
+    try {
+      const v = sessionStorage.getItem(SKEY); if (!v) return null;
+      if (v === '1') return { id: 'owner', name: '管理员', role: 'owner' };   /* 旧登录态兼容 */
+      const o = JSON.parse(v);
+      return (o && o.name) ? o : null;
+    } catch (_) { return null; }
+  }
+
+  async function sha256(s) {
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (_) { return ''; }
+  }
+
+  async function tryPin() {
+    const name = ($('#staffName').value || '').trim();
+    const pin = ($('#pin').value || '').trim();
+    const err = $('#pinErr');
+    err.classList.remove('on');
+    if (!pin) return;
+    if (!name) { err.textContent = '请填写姓名（员工后台按姓名校验）'; err.classList.add('on'); return; }
+    if (!(window.YGC && YGC.ok)) { err.textContent = '云服务未连接，员工登录需要联网'; err.classList.add('on'); return; }
+    const st = await YGC.staffLogin(name, pin);
+    if (!st || !st.ok) {
+      err.textContent = (st && st.msg) || '姓名或口令不对';
+      err.classList.add('on'); $('#pin').value = ''; return;
+    }
+    /* 口令已在云端校验并换发会话令牌；页面不再持有、也不再比对口令摘要 */
+    ME = { id: st.id, name: st.name, role: st.role || 'staff' };
+    saveSession();
+    /* 管理员：云端下发渠道数据后台运营令牌，"渠道数据"按钮自动拼直达链接 */
+    if (st.op_token) { try { localStorage.setItem('admin_op_token', st.op_token); } catch (_) { } }
+    updateCdHref();
+    /* 最后登录时间由云端在签发会话时记录，页面不再回写成员表 */
+    enter();
+  }
+
+  function enter() {
+    $('#gate').hidden = true;
+    $('#joinGate').hidden = true;
+    $('#app').hidden = false;
+    $('#meName').textContent = who() + (isOwner() ? '（管理员）' : '');
+    $('#staffBtn').style.display = isOwner() ? '' : 'none';
+    load();
+  }
+
+  /* ---------------- 接受邀请 ---------------- */
+  async function acceptInvite(code) {
+    const name = ($('#jName').value || '').trim();
+    const p1 = ($('#jPin').value || '').trim();
+    const p2 = ($('#jPin2').value || '').trim();
+    const err = $('#jErr');
+    const bad = m => { err.textContent = m; err.classList.add('on'); };
+    err.classList.remove('on');
+    if (name.length < 2) return bad('请填写姓名（至少 2 个字）');
+    if (p1.length < 6) return bad('口令至少 6 位');
+    if (p1 !== p2) return bad('两次输入的口令不一致');
+    if (!(window.YGC && YGC.ok)) return bad('云服务未连接，请检查网络后重试');
+    const inv = await YGC.getStaffBy('invite', code);
+    if (!inv || inv.status !== 'invited') return bad('这条邀请已失效，请让管理员重新生成');
+    if (inv.invite_exp && inv.invite_exp < Date.now()) return bad('邀请已过期（24 小时有效），请让管理员重新生成');
+    const dup = await YGC.getStaffBy('name', name);
+    if (dup && dup.id !== inv.id) return bad('这个姓名已被占用，请换一个（如「张伟 · 审核」）');
+    const salt = YGC.randHex(16);
+    const hash = await YGC.pinHash(p1, salt);
+    if (!hash) return bad('当前环境不支持口令加密，请用 https 打开本页');
+    const ok = await YGC.pushStaff({
+      id: inv.id, name, pin_salt: salt, pin_hash: hash, status: 'active',
+      joined_at: Date.now(), invite: '', invite_exp: 0
+    });
+    if (!ok) return bad('提交失败，请稍后重试');
+    ME = { id: inv.id, name, role: inv.role || 'staff' };
+    saveSession();
+    enter();
+    toast('已加入，欢迎 ' + name);
+  }
+
+  /* ---------------- 操作流水 ---------------- */
+  function logOp(r, act, note) {
+    if (!r || !r.id) return;
+    const op = { at: Date.now(), act, by: who(), byId: myId(), note: note || '' };
+    try { if (window.YGC && YGC.pushOp) YGC.pushOp(r.id, op); } catch (_) { }
+    return op;
+  }
+
+  $('#pinGo').addEventListener('click', tryPin);
+  $('#pin').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
+  $('#staffName').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
+  /* 管理员登录后云端下发运营令牌（localStorage），"渠道数据"按钮自动拼 #op= 直达链接；
+     启动时也更新一次（会话恢复场景）。 */
+  function updateCdHref() {
+    const a = $('#cdBtn'); if (!a) return;
+    let t = ''; try { t = localStorage.getItem('admin_op_token') || ''; } catch (_) { }
+    a.href = '/admin/channel/' + (t ? '#op=' + encodeURIComponent(t) : '');
+  }
+  updateCdHref();
+  $('#logout').addEventListener('click', async () => {
+    try { if (window.YGC && YGC.staffLogout) await YGC.staffLogout(); } catch (_) { }
+    try { sessionStorage.removeItem(SKEY); localStorage.removeItem('admin_op_token'); } catch (_) { }
+    location.reload();
+  });
+
+  /* ---------------- 数据 ---------------- */
+  function norm(d, mid, ut) {
+    const a = G.auditOf(d);
+    const dec = d.deceased || {};
+    return {
+      id: d.id || mid, doc: d, ut: ut || d._ut || 0,
+      name: dec.name || '未命名', honor: dec.honor || '',
+      creator: (d.creator && d.creator.name) || '—',
+      /* 手机号已不进纪念页文档（v20261103-75）：云端文档里没有这一项，
+         先从本机残留里取，随后用 yg_owner 的掩码覆盖 */
+      phone: (d.creator && d.creator.phone) || '',
+      owner: null, recover: null,
+      relation: (d.creator && d.creator.relation) || '',
+      status: d.status || 'draft',
+      cert: a.cert, certNote: a.certNote, pay: a.pay, payNote: a.payNote,
+      certBy: a.certBy || '', certAt: a.certAt || 0,
+      payBy: a.payBy || '', payAt: a.payAt || 0,
+      blocked: !!(d.platform && d.platform.blocked),
+      blockReason: (d.platform && d.platform.reason) || '',
+      blockedBy: (d.platform && d.platform.by) || '', blockAt: (d.platform && d.platform.at) || 0,
+      payReq: d.payReq || null, plan: d.plan || null,
+      /* 缴费（v20261104-79）：凭证图（可能 ygmedia: 占位符，渲染时再 resolve）、
+         缴费截止日、逾期与否 —— 后台据此排「临期/逾期」名单 */
+      payProof: (d.payProof && d.payProof.img) || '',
+      payProofAt: (d.payProof && d.payProof.at) || 0,
+      payDueAt: G.payDueAt ? G.payDueAt(d) : 0,
+      payOverdue: G.payOverdue ? G.payOverdue(d) : false,
+      payLeft: G.payDaysLeft ? G.payDaysLeft(d) : null,
+      deathImg: (d.cert && d.cert.deathImg) || '',
+      deathImg2: (d.cert && d.cert.deathImg2) || '',
+      kinImg: (d.cert && d.cert.kinshipImg) || '',
+      createdAt: d.createdAt || 0
+    };
+  }
+
+  async function load() {
+    state.rows = [];
+    state.cloud = false;
+    let list = null;
+    try {
+      if (window.YGC) {
+        const okc = await Promise.race([YGC.ready, new Promise(r => setTimeout(() => r(false), 6000))]);
+        if (okc && YGC.listDocs) {
+          list = await YGC.listDocs();
+          state.cloud = !!list;
+        }
+      }
+    } catch (_) { state.cloud = false; }
+    if (list) list.forEach(x => state.rows.push(norm(x.doc, x.mid, x.updated_at)));
+    /* 本机有、云端没有的（还没同步上去的草稿）也列出来，标注「仅本机」 */
+    try {
+      Object.values(G.all()).forEach(m => {
+        if (!m || !m.id || m.id === 'zhangdeming') return;
+        if (state.rows.some(r => r.id === m.id)) return;
+        const r = norm(m, m.id, m._ut || 0); r.localOnly = true; state.rows.push(r);
+      });
+    } catch (_) {}
+    state.rows.sort((a, b) => b.ut - a.ut);
+    /* 预约咨询需求单（2026-11-20）：首页「预约顾问」提交的 */
+    state.leads = [];
+    try {
+      if (window.YGC && YGC.ok && YGC.leadsExec) {
+        const lr = await YGC.leadsExec('list_leads');
+        if (lr && lr.ok) state.leads = lr.data || [];
+      }
+    } catch (_) {}
+    /* 手机号从 yg_owner 补（v20261103-75）：文档里已经没有号码，
+       这里拿到的是掩码 + 指纹，用于展示和「用户报号核对」，界面上永远不出现明文号码 */
+    state.owners = {};
+    try {
+      if (window.YGC && YGC.ok && YGC.listOwners) {
+        const own = await YGC.listOwners();
+        if (own) own.forEach(o => { if (o && o.mid) state.owners[o.mid] = o; });
+      }
+    } catch (_) {}
+    state.rows.forEach(r => {
+      const o = state.owners[r.id];
+      if (!o) return;
+      r.owner = o;
+      r.phone = o.phone_mask || r.phone;
+      r.recover = o.recover || null;
+    });
+    state.loadedAt = Date.now();
+    render();
+  }
+
+  function counts() {
+    const c = { cert: 0, pay: 0, all: state.rows.length, blocked: 0, recover: 0, due: 0,
+      leads: state.leads.filter(l => (l.status || 'new') === 'new').length };
+    state.rows.forEach(r => {
+      if (r.cert === 'pending') c.cert++;
+      if (r.pay === 'pending') c.pay++;
+      if (r.blocked) c.blocked++;
+      if (r.recover && r.recover.status === 'pending') c.recover++;
+      /* 临期 = 剩 ≤3 天还没到账；逾期 = 已过截止日。都进「缴费提醒」名单（v20261104-79） */
+      if (!r.blocked && r.status === 'published' && r.pay !== 'confirmed' &&
+          ((r.payLeft != null && r.payLeft <= 3 && r.payLeft > 0) || r.payOverdue)) c.due++;
+    });
+    return c;
+  }
+  function filtered() {
+    const kw = state.kw.trim().toLowerCase();
+    return state.rows.filter(r => {
+      if (state.tab === 'cert' && r.cert !== 'pending') return false;
+      if (state.tab === 'pay' && r.pay !== 'pending') return false;
+      if (state.tab === 'blocked' && !r.blocked) return false;
+      if (state.tab === 'due' && r.blocked) return false;
+      if (state.tab === 'due' && !(r.status === 'published' && r.pay !== 'confirmed' &&
+        ((r.payLeft != null && r.payLeft <= 3 && r.payLeft > 0) || r.payOverdue))) return false;
+      if (state.tab === 'recover' && !(r.recover && r.recover.status === 'pending')) return false;
+      if (!kw) return true;
+      return (r.name + r.creator + r.phone + r.relation + r.id).toLowerCase().indexOf(kw) >= 0;
+    });
+  }
+
+  /* 工作人员的缴费提醒横幅（v20261104-79）：
+     「提前三天提醒平台工作人员」= 剩余 ≤3 天未到账就出现在这里；
+     已逾期的一直挂着，处理完（确认到账）才消失。已到账的绝不出现。 */
+  function renderPayAlert() {
+    const box = $('#payAlert');
+    if (!box) return;
+    const live = r => !r.blocked && r.status === 'published' && r.pay !== 'confirmed';
+    const soon = state.rows.filter(r => live(r) && r.payLeft != null && r.payLeft <= 3 && r.payLeft > 0);
+    const over = state.rows.filter(r => live(r) && r.payOverdue);
+    if (!soon.length && !over.length) { box.innerHTML = ''; return; }
+    const names = list => list.slice(0, 5).map(r => `「${esc(r.name)}」`).join('、') + (list.length > 5 ? ` 等 ${list.length} 页` : '');
+    box.innerHTML = `
+      ${soon.length ? `<div class="pay-alert amber"><b>⏰ ${soon.length} 页缴费将在 3 天内到期</b> · 请尽快核对应缴款项（${names(soon)}）。</div>` : ''}
+      ${over.length ? `<div class="pay-alert red"><b>🚨 ${over.length} 页已逾期未确认，纪念页已自动下架</b> · 已收到款请进详情点「确认到账」恢复上线；资料保留 30 天后清理（${names(over)}）。</div>` : ''}`;
+  }
+  /* 列表里的凭证缩略图：ygmedia: 占位符要异步换回真图 */
+  function loadProofThumbs() {
+    document.querySelectorAll('img.proof-thumb[data-mid]').forEach(async img => {
+      const r = state.rows.find(x => x.id === img.dataset.mid);
+      if (!r || !r.payProof) { img.style.display = 'none'; return; }
+      let src = r.payProof;
+      if (src.slice(0, 5) !== 'data:' && window.YGC && YGC.resolveMedia) {
+        try { src = await YGC.resolveMedia(src) || ''; } catch (_) { src = ''; }
+      }
+      if (src) img.src = src; else img.style.display = 'none';
+    });
+  }
+
+  const TABS = [
+    { k: 'cert', n: '待审证明' }, { k: 'pay', n: '待核对凭证' },
+    { k: 'due', n: '缴费临期/逾期' },
+    { k: 'recover', n: '待处理找回' },
+    { k: 'leads', n: '预约咨询' },
+    { k: 'blocked', n: '平台已下线' }, { k: 'all', n: '纪念页' }
+  ];
+  function render() {
+    const c = counts();
+    $('#tabs').innerHTML = TABS.map(t =>
+      `<button class="tab${state.tab === t.k ? ' on' : ''}" data-t="${t.k}">${t.n}<b>${c[t.k] || 0}</b></button>`).join('');
+    $('#tabs').querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+      state.tab = b.dataset.t; render();
+    }));
+
+    /* 工作人员提醒（v20261104-79）：截止前 3 天出现在这里，逾期一直挂着到处理为止 */
+    renderPayAlert();
+
+    /* 预约咨询：单独渲染（不走纪念页列表） */
+    if (state.tab === 'leads') {
+      const kwL = state.kw.trim().toLowerCase();
+      const rows = state.leads.filter(l => !kwL ||
+        ((l.name || '') + (l.phone || '') + (l.msg || '')).toLowerCase().indexOf(kwL) >= 0);
+      $('#empty').hidden = rows.length > 0;
+      $('#empty').textContent = '还没有预约咨询记录';
+      $('#stat').textContent = `预约咨询 ${state.leads.length} 条（待处理 ${c.leads}）· ${new Date(state.loadedAt).toLocaleTimeString('zh-CN')}`;
+      $('#list').innerHTML = rows.map(l => {
+        const isNew = (l.status || 'new') === 'new';
+        const when = l.at ? new Date(l.at).toLocaleString('zh-CN') : '—';
+        const handled = !isNew && l.handled_by ? ` · ${esc(l.handled_by)} ${tshort(l.handled_at)} 处理` : '';
+        const reply = l.reply ? `<div class="meta" style="white-space:pre-wrap;color:#264B6B;background:#EEF5FB;border-radius:8px;padding:.45rem .6rem">顾问回复：${esc(l.reply)}<br><span style="color:#6B7784">${esc(l.reply_by || '顾问')} · ${l.reply_at ? new Date(l.reply_at).toLocaleString('zh-CN') : ''}</span></div>` : '';
+        const editing = state.replyId === l.id;
+        const editor = editing ? `<div class="replybox"><textarea id="leadReplyText" maxlength="1000" placeholder="例如：已安排本周三 15:00 联系；材料已收到，预计周五给出方案">${esc(state.replyDraft)}</textarea><div class="acts"><button class="btn btn-sm btn-p" data-lr="save">保存回复</button><button class="btn btn-sm" data-lr="cancel">取消</button></div></div>` : '';
+        return `<div class="card${isNew ? '' : ' dead'}" data-lead="${esc(l.id)}">
+          <div>
+            <div class="who">${esc(l.name)}<i class="chip ${isNew ? 'wait' : 'ok'}" style="margin-left:.5rem">${isNew ? '待处理' : '已处理'}</i>${l.reply ? '<i class="chip ok" style="margin-left:.35rem">已回复</i>' : ''}</div>
+            <div class="meta">手机 <b>${esc(l.phone || '—')}</b>${l.mid ? ' · 来源页 ' + esc(l.mid) : ''} · ${when}</div>
+            <div class="meta" style="white-space:pre-wrap;color:#3A3F44">${esc(l.msg || '')}</div>
+            ${reply}
+            ${handled ? `<div class="meta" style="color:#8A8F94">${handled}</div>` : ''}
+          </div>
+          <div class="acts">
+            <button class="btn btn-sm" data-lr="reply" style="margin-right:.35rem">${l.reply ? '修改回复' : '回复'}</button>
+            ${isNew ? '<button class="btn btn-sm btn-p" data-l="done">标记已处理</button>' : '<button class="btn btn-sm" data-l="new">恢复待处理</button>'}
+          </div>
+          ${editor}
+        </div>`;
+      }).join('');
+      $('#list').querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', async e => {
+        e.stopPropagation();
+        const card = b.closest('[data-lead]');
+        const lead = state.leads.find(x => x.id === card.dataset.lead);
+        if (!lead) return;
+        b.disabled = true;
+        const rr = await YGC.leadsExec('lead_mark', { id: lead.id, status: b.dataset.l });
+        b.disabled = false;
+        if (!rr || !rr.ok) { toast((rr && rr.msg) || '操作失败，请重试'); return; }
+        lead.status = b.dataset.l;
+        if (b.dataset.l === 'done') { lead.handled_by = (YGC.staffWho && YGC.staffWho()) ? YGC.staffWho().name : ''; lead.handled_at = Date.now(); }
+        toast(b.dataset.l === 'done' ? '已标记处理完成' : '已恢复待处理');
+        render();
+      }));
+      $('#list').querySelectorAll('[data-lr]').forEach(b => b.addEventListener('click', async e => {
+        e.stopPropagation();
+        const card = b.closest('[data-lead]');
+        const lead = state.leads.find(x => x.id === card.dataset.lead);
+        if (!lead) return;
+        const act = b.dataset.lr;
+        if (act === 'reply') {
+          state.replyId = lead.id; state.replyDraft = lead.reply || ''; render();
+          setTimeout(() => { const ta = $('#leadReplyText'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 0);
+          return;
+        }
+        if (act === 'cancel') { state.replyId = ''; state.replyDraft = ''; render(); return; }
+        if (act === 'save') {
+          const ta = $('#leadReplyText');
+          const reply = ((ta && ta.value) || '').trim();
+          if (!reply) { toast('请填写回复内容'); if (ta) ta.focus(); return; }
+          b.disabled = true; b.textContent = '保存中…';
+          const rr = await YGC.leadsExec('lead_reply', { id: lead.id, reply });
+          b.disabled = false; b.textContent = '保存回复';
+          if (!rr || !rr.ok) { toast((rr && rr.msg) || '保存失败，请重试'); return; }
+          const staff = (YGC.staffWho && YGC.staffWho()) ? YGC.staffWho().name : '';
+          lead.reply = reply; lead.reply_at = Date.now(); lead.reply_by = staff;
+          lead.status = 'done'; lead.handled_by = staff; lead.handled_at = Date.now();
+          state.replyId = ''; state.replyDraft = '';
+          toast('回复已保存，用户登录后可查看');
+          render();
+        }
+      }));
+      return;
+    }
+
+    const rows = filtered();
+    $('#empty').hidden = rows.length > 0;
+    $('#empty').textContent = state.cloud ? '这里没有需要处理的记录' : '云服务未连接，下面只显示本机保存的纪念页';
+    $('#stat').textContent = `共 ${state.rows.length} 个纪念页 · ${state.cloud ? '云端已连接' : '云端未连接'} · ${new Date(state.loadedAt).toLocaleTimeString('zh-CN')}`;
+
+    $('#list').innerHTML = rows.map(r => {
+      const chips = [];
+      chips.push(r.blocked ? '<i class="chip off">平台已下线</i>' : '');
+      chips.push(r.cert === 'pending' ? '<i class="chip wait">证明待审</i>'
+        : r.cert === 'rejected' ? '<i class="chip no">证明驳回</i>' : '<i class="chip ok">证明通过</i>');
+      /* 缴费状态（v20261104-79）：到账 = 终点，之后不再有任何提醒 */
+      if (r.pay === 'confirmed') chips.push('<i class="chip ok">缴费已到账</i>');
+      else if (r.payOverdue) chips.push('<i class="chip no">逾期已下架</i>');
+      else if (r.pay === 'pending') chips.push('<i class="chip wait">凭证待核对</i>');
+      else if (r.pay === 'rejected') chips.push('<i class="chip no">凭证未通过</i>');
+      else if (r.pay === 'grace' && r.payLeft != null && r.payLeft <= 3) chips.push(`<i class="chip no">缴费剩 ${r.payLeft} 天</i>`);
+      else if (r.pay === 'grace' && r.status === 'published') chips.push(`<i class="chip wait">缴费期剩 ${r.payLeft == null ? '—' : r.payLeft} 天</i>`);
+      chips.push(r.status === 'published' ? '<i class="chip ok">已发布</i>' : r.status === 'offline' ? '<i class="chip off">已下线</i>' : '<i class="chip">草稿</i>');
+      if (r.recover && r.recover.status === 'pending') chips.push('<i class="chip wait">申请找回</i>');
+      if (r.localOnly) chips.push('<i class="chip off">仅本机</i>');
+      return `<div class="card${r.blocked ? ' dead' : ''}" data-id="${r.id}">
+        <div>
+          <div class="who">${esc(r.honor)} ${esc(r.name)}</div>
+          <div class="meta">创建人 <b>${esc(r.creator)}</b>（${esc(r.relation || '亲属')}）${r.payReq ? ' · 申请 ' + r.payReq.years + ' 年版 ¥' + r.payReq.price : ''}</div>
+          <div class="meta">ID ${esc(r.id)} · ${r.ut ? new Date(r.ut).toLocaleString('zh-CN') : '—'}${r.payReq && r.payReq.no ? ' · 单号 ' + esc(r.payReq.no) : ''}</div>
+          <div class="meta" style="color:#8A8F94">${auditTrail(r)}</div>
+          ${r.pay === 'pending' ? `<div class="meta" style="margin-top:.35rem"><img class="proof-thumb" data-mid="${esc(r.id)}" alt="付款凭证" style="height:64px;border-radius:6px;border:1px solid var(--line);cursor:pointer"><span class="hint" style="margin-left:.5rem">付款凭证（点开详情看大图）</span></div>` : ''}
+          <div class="chips">${chips.join('')}</div>
+        </div>
+        <div class="acts">
+          ${r.cert === 'pending' ? '<button class="btn btn-sm btn-p" data-a="pass">通过</button><button class="btn btn-sm btn-r" data-a="reject">驳回</button>' : ''}
+          ${r.pay === 'pending' ? '<button class="btn btn-sm btn-p" data-a="paid">确认到账</button><button class="btn btn-sm btn-r" data-a="unpay">凭证未通过</button>' : ''}
+          ${r.payOverdue && r.pay !== 'confirmed' ? '<button class="btn btn-sm btn-p" data-a="paid">已收款，恢复上线</button>' : ''}
+          ${r.recover && r.recover.status === 'pending' ? '<button class="btn btn-sm btn-p" data-a="recover">同意找回</button><button class="btn btn-sm btn-r" data-a="refuse">拒绝</button>' : ''}
+          <button class="btn btn-sm" data-a="open">详情</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    $('#list').querySelectorAll('.card').forEach(card => {
+      const r = state.rows.find(x => x.id === card.dataset.id);
+      card.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', e => {
+        e.stopPropagation();
+        const a = b.dataset.a;
+        if (a === 'open') return openSheet(r);
+        if (a === 'pass') return passCert(r);
+        if (a === 'reject') return rejectCert(r);
+        if (a === 'recover') return approveRecover(r);
+        if (a === 'refuse') return refuseRecover(r);
+        if (a === 'paid') return confirmPay(r);
+        if (a === 'unpay') return rejectPay(r);
+      }));
+      card.addEventListener('click', () => openSheet(r));
+    });
+    loadProofThumbs();
+  }
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const mask = p => String(p || '').replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2');
+  const tshort = ms => {
+    if (!ms) return '';
+    const d = new Date(ms), p = n => String(n).padStart(2, '0');
+    return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  };
+  /* 一行讲清「这件事是谁、什么时候做的」；一条都没有就明说，避免以为是系统自动过的 */
+  function auditTrail(r) {
+    const out = [];
+    if (r.certBy || r.certAt) out.push('证明 ' + (r.certBy || '未署名') + ' · ' + tshort(r.certAt) + (r.cert === 'rejected' ? ' 驳回' : ' 通过'));
+    if (r.payBy || r.payAt) out.push('付款 ' + (r.payBy || '未署名') + ' · ' + tshort(r.payAt) + (r.pay === 'rejected' ? ' 驳回' : ' 到账'));
+    if (r.blocked && (r.blockedBy || r.blockAt)) out.push('下线 ' + (r.blockedBy || '未署名') + ' · ' + tshort(r.blockAt));
+    return out.length ? esc(out.join(' · ')) : '尚无处理记录';
+  }
+
+  /* ---------------- 写入 ---------------- */
+  async function persist(r) {
+    const d = r.doc;
+    d._ut = Date.now();
+    try { const all = G.all(); all[d.id] = d; G.write(G.MKEY, all); } catch (_) {}
+    if (!(window.YGC && YGC.ok && YGC.pushDoc)) return false;
+    try { return !!(await YGC.pushDoc(d)); } catch (_) { return false; }
+  }
+  function auditOfDoc(d) {
+    if (!d.audit || typeof d.audit !== 'object') d.audit = { cert: 'pending', pay: 'none' };
+    return d.audit;
+  }
+  /* v20261120-18：老页面没有 payReq 时，证明通过也必须正式上线。
+     默认按 1 年 ¥300 建缴费申请，避免 goLive 分支因空 payReq 跳过/抛错。 */
+  function ensurePayReq(d, start) {
+    if (!d.payReq || typeof d.payReq !== 'object') {
+      d.payReq = { no: '', price: 300, years: 1, planName: '1 年', at: start, status: 'submitted' };
+    }
+    return d.payReq;
+  }
+  async function afterWrite(r, msg) {
+    const ok = await persist(r);
+    /* 重算该行状态 */
+    const n = norm(r.doc, r.id, r.doc._ut);
+    n.localOnly = r.localOnly;
+    const i = state.rows.findIndex(x => x.id === r.id);
+    if (i >= 0) state.rows[i] = n;
+    render();
+    toast(ok ? msg : msg + '（云端同步失败，请稍后刷新重试）');
+  }
+
+  /* 每条审核都记「谁 + 什么时候」（v20261103-77）：
+     audit.certBy/certAt、audit.payBy/payAt 落在文档里（两端合并也带得走），
+     同时往 yg_ops 追加一条流水，事后改判也查得到完整经过。 */
+  async function passCert(r) {
+    const hadAudit = !!(r.doc.audit && typeof r.doc.audit === 'object');
+    const a = auditOfDoc(r.doc);
+    /* 新流程（v20261116）：创建人可以先选好年限并提交，此时 audit.pay='none'、
+       status='published' 但页面并未对外上线（publicVisible 按 cert 判定）。
+       工作人员点「证明通过」的这一刻才正式上线，并以审核时刻起算 30 天免费期。
+       老页面（无 audit）或已上线（approved + grace）只补审核结论，不重置时间。 */
+    const goLive = hadAudit && a.cert !== 'approved' && a.pay === 'none';
+    a.cert = 'approved'; a.certAt = Date.now(); a.certBy = who(); a.certById = myId(); a.certNote = '';
+    if (goLive) {
+      const start = Date.now();
+      r.doc.status = 'published';
+      r.doc.statusAt = start;
+      r.doc.publishedAt = start;
+      r.doc.payDueAt = start + (G.GRACE_MS || 30 * 86400e3);
+      a.pay = 'grace'; a.payAt = 0; a.payBy = ''; a.payNote = '';
+      const req = ensurePayReq(r.doc, start);
+      if (!r.doc.plan) {
+        const y = Number(req.years) || 1;
+        r.doc.plan = {
+          years: y, price: Number(req.price) || 300, startAt: start,
+          expireAt: start + y * 365 * 86400e3, orderNo: req.no || ''
+        };
+      }
+      req.status = 'grace';
+      logOp(r, '证明通过 · 正式上线');
+    } else {
+      logOp(r, '证明通过');
+    }
+    await afterWrite(r, goLive
+      ? '证明材料已通过（' + who() + '），纪念页已正式上线 · 首月免费'
+      : '证明材料已通过（' + who() + '）');
+  }
+  /* 补上线（v20261120-13）：发布弹窗在打开期间缓存了审核结论 —— 运营刚点完「证明通过」、
+     创建人随后点「立即发布」时，页面会写成 status=published 但 audit.pay='none'、payDueAt=0，
+     亲友访问被拦在「暂不可访问」而后台却显示「已发布」。此按钮按 goLive 语义补齐状态。 */
+  async function repairGoLive(r) {
+    const a = auditOfDoc(r.doc);
+    const start = Date.now();
+    r.doc.status = 'published';
+    r.doc.statusAt = start;
+    r.doc.publishedAt = r.doc.publishedAt || start;
+    r.doc.payDueAt = start + (G.GRACE_MS || 30 * 86400e3);
+    a.pay = 'grace'; a.payAt = 0; a.payBy = ''; a.payNote = '';
+    const req = ensurePayReq(r.doc, start);
+    if (!r.doc.plan) {
+      const y = Number(req.years) || 1;
+      r.doc.plan = {
+        years: y, price: Number(req.price) || 300, startAt: start,
+        expireAt: start + y * 365 * 86400e3, orderNo: req.no || ''
+      };
+    }
+    req.status = 'grace';
+    logOp(r, '证明已通过 · 补上线（修复发布竞态）');
+    await afterWrite(r, '已补上线：首月免费期自此刻起算，亲友链接立即可访问');
+  }
+  async function rejectCert(r) {
+    const why = prompt('驳回原因（会展示给创建人）：', '');
+    if (why === null) return;
+    const a = auditOfDoc(r.doc);
+    a.cert = 'rejected'; a.certAt = Date.now(); a.certBy = who(); a.certById = myId(); a.certNote = why || '资料无法辨认，请重新上传';
+    logOp(r, '证明驳回', why || '');
+    await afterWrite(r, '已驳回（' + who() + '），创建人需重新上传证明材料');
+  }
+  async function confirmPay(r) {
+    const req = r.doc.payReq;
+    if (!req) { if (!confirm('这个纪念页没有缴费记录，仍然标记为已到账？')) return; }
+    const a = auditOfDoc(r.doc);
+    a.pay = 'confirmed'; a.payAt = Date.now(); a.payBy = who(); a.payById = myId(); a.payNote = '';
+    if (!r.doc.plan) {
+      /* v79 之前的老流程：先付款后上线 —— 确认此刻才发布并写有效期 */
+      const start = Date.now();
+      const years = (req && req.years) || 1;
+      r.doc.status = 'published';
+      r.doc.statusAt = Date.now();
+      r.doc.publishedAt = r.doc.publishedAt || start;
+      r.doc.payDueAt = start + ((G.GRACE_MS) || 30 * 86400e3);
+      r.doc.plan = {
+        years, price: (req && req.price) || 0, startAt: start,
+        expireAt: start + years * 365 * 86400e3,
+        orderNo: (req && req.no) || ''
+      };
+    }
+    if (r.doc.payReq) r.doc.payReq.status = 'confirmed';
+    logOp(r, '缴费确认到账', (req ? ('¥' + req.price + ' · ' + req.years + ' 年版') : '无缴费记录'));
+    await afterWrite(r, '已确认到账（' + who() + '），缴费完成' + (G.payOverdue(r.doc) ? '，页面已恢复上线' : ''));
+  }
+  async function rejectPay(r) {
+    const why = prompt('说明（会展示给创建人）：', '未查到对应款项');
+    if (why === null) return;
+    const a = auditOfDoc(r.doc);
+    a.pay = 'rejected'; a.payAt = Date.now(); a.payBy = who(); a.payById = myId(); a.payNote = why || '';
+    logOp(r, '凭证未通过', why || '');
+    if (r.doc.payReq) r.doc.payReq.status = 'rejected';
+    await afterWrite(r, '凭证未通过（' + who() + '），创建人可重新上传；宽限期内页面保持在线');
+  }
+  async function blockPage(r, on) {
+    if (!r.doc.platform) r.doc.platform = {};
+    if (on) {
+      const why = prompt('下线原因（会展示给访问者）：', '');
+      if (why === null) return;
+      r.doc.platform = { blocked: true, reason: why || '内容需要复核', at: Date.now(), by: who(), byId: myId() };
+      logOp(r, '强制下线', why || '');
+      await afterWrite(r, '已强制下线（仅停对外访问，创建人的后台仍可编辑）');
+    } else {
+      r.doc.platform = { blocked: false, reason: '', at: Date.now(), by: who(), byId: myId() };
+      logOp(r, '解除下线');
+      await afterWrite(r, '已解除下线');
+    }
+  }
+
+  /* ---------------- 找回申请（v20261103-75） ----------------
+     用户丢了微信 → 用当初的手机号在 recover.html 匹配到这一页 → 提交申请（带新微信 uid）。
+     同意 = 把新 uid 加进本页共同创建者（沿用已有的权限模型，不动原创建人），
+     同时把 yg_owner 的绑定 uid 换成新的，避免以后又匹配到旧账号。 */
+  async function approveRecover(r) {
+    const req = r.recover;
+    if (!req || !req.uid) { toast('这条申请缺少微信标识，无法恢复'); return; }
+    if (!confirm('把「' + (req.name || req.uid) + '」的微信设为《' + r.name + '》的管理者？\n原创建人仍保留管理权。')) return;
+    const d = r.doc;
+    if (!Array.isArray(d.cores)) d.cores = [];
+    const isOwner = d.creator && d.creator.uid === req.uid;
+    if (!isOwner && !d.cores.some(c => c && c.uid === req.uid)) {
+      d.cores.push({ uid: req.uid, name: req.name || '家人', relation: '账户找回', phone: '', joinedAt: Date.now() });
+    }
+    logOp(r, '找回通过', (req.name || req.uid) + ' → ' + (d.deceased && d.deceased.name || ''));
+    const ok = await persist(r);
+    try {
+      await YGC.updateOwner(r.id, {
+        uid: req.uid,
+        recover: Object.assign({}, req, { status: 'approved', doneAt: Date.now(), by: who() })
+      });
+    } catch (_) {}
+    const n = norm(r.doc, r.id, r.doc._ut); n.localOnly = r.localOnly;
+    const i = state.rows.findIndex(x => x.id === r.id);
+    if (i >= 0) state.rows[i] = n;
+    const o = state.owners[r.id];
+    if (o) { o.uid = req.uid; o.recover = Object.assign({}, req, { status: 'approved' }); }
+    state.rows.forEach(x => { if (x.id === r.id && state.owners[r.id]) { x.owner = state.owners[r.id]; x.recover = state.owners[r.id].recover; } });
+    render();
+    toast(ok ? '已恢复，对方用这个微信打开即可管理' : '已写入本机，云端同步失败，请稍后重试');
+  }
+  async function refuseRecover(r) {
+    const why = prompt('拒绝原因（不会展示给对方，仅内部记录）：', '核验未通过');
+    if (why === null) return;
+    logOp(r, '找回拒绝', why || '');
+    try {
+      await YGC.updateOwner(r.id, {
+        recover: Object.assign({}, r.recover || {}, { status: 'rejected', doneAt: Date.now(), by: who(), note: why || '' })
+      });
+    } catch (_) {}
+    const o = state.owners[r.id];
+    if (o) o.recover = Object.assign({}, r.recover || {}, { status: 'rejected', note: why || '' });
+    const i = state.rows.findIndex(x => x.id === r.id);
+    if (i >= 0 && state.owners[r.id]) state.rows[i].recover = state.owners[r.id].recover;
+    render();
+    toast('已拒绝该找回申请');
+  }
+
+  /* ---------------- 详情面板 ---------------- */
+  async function openSheet(r) {
+    const d = r.doc;
+    const a = G.auditOf(d);
+    /* 办结后只给结论（11-16）：列表卡片本来就按状态条件渲染按钮，详情面板此前把
+       四个按钮写死，导致「证明通过 / 缴费确认到账」后仍能重复点。这里与列表对齐：
+       只有 pending 待办给操作按钮；另保留逾期「已收款，恢复上线」这条必要通道。 */
+    const trail = (by, at) => (by || at) ? ' · ' + esc(by || '工作人员') + (at ? ' · ' + tshort(at) : '') : '';
+    const kvTrail = (by, at) => (by || at) ? ' · ' + esc(by || '未署名') + (at ? ' · ' + new Date(at).toLocaleString('zh-CN') : '') : '';
+    /* 逝者资料：称谓 + 姓名 + 称号 + 籍贯 + 生卒，双人页两位都列全 */
+    const person = (p) => {
+      if (!p) return '—';
+      const head = [p.honor, p.name, p.title].filter(Boolean).map(esc).join(' ');
+      const birth = p.birth || '—', death = p.death || '—';
+      const native = p.native ? ' · 籍贯 ' + esc(p.native) : '';
+      return (head || '—') + ' · ' + esc(birth) + ' — ' + esc(death) + native;
+    };
+    const certBlock = a.cert === 'pending'
+      ? '<div class="row"><button class="btn btn-sm btn-p" id="sPass">通过</button><button class="btn btn-sm btn-r" id="sReject">驳回</button></div>'
+      : a.cert === 'approved'
+        ? `<div class="done ok">✓ 证明已通过${trail(a.certBy, a.certAt)}</div>`
+        : a.cert === 'rejected'
+          ? `<div class="done no">✕ 证明已驳回${a.certNote ? ' · ' + esc(a.certNote) : ''}，等待创建人重新上传</div>`
+          : '<div class="done">暂无待审核的证明材料</div>';
+    const payHint = '<p class="hint">核对要点：凭证截图里的金额 ≥ 应缴金额、收款方是本平台、时间在提交之前；转账备注里的「主角 + 几年」应与上方<b>付款留言</b>一致（对得上就不用再猜是哪一单）。确认后页面立即恢复/保持在线；「凭证未通过」会把页面退回创建人重新上传。</p>';
+    const recoverBtn = r.payOverdue
+      ? '<div class="row" style="margin-top:.5rem"><button class="btn btn-sm btn-p" id="sPaid">已收款，恢复上线</button></div>' : '';
+    /* 卡态修复：证明已通过 + 已发布 + 未进入免费期（pay none）→ 补上线 */
+    const repairBtn = (a.cert === 'approved' && a.pay === 'none' && d.status === 'published')
+      ? '<div class="row" style="margin-top:.5rem"><button class="btn btn-sm btn-p" id="sGoLive">补上线（审核已通过，发布时未放开）</button></div>' : '';
+    const payBlock = a.pay === 'pending'
+      ? '<div class="row"><button class="btn btn-sm btn-p" id="sPaid">确认到账</button><button class="btn btn-sm btn-r" id="sUnpay">凭证未通过</button></div>' + payHint
+      : a.pay === 'confirmed'
+        ? `<div class="done ok">✓ 已确认到账${trail(a.payBy, a.payAt)}${r.payReq ? ' · ¥' + esc(r.payReq.price) + ' · ' + esc(r.payReq.years) + ' 年版' : ''}</div>`
+        : (a.pay === 'rejected'
+          ? `<div class="done no">✕ 凭证未通过${a.payNote ? ' · ' + esc(a.payNote) : ''}，等待创建人重新上传</div>`
+          : `<div class="done">${a.pay === 'grace' ? '宽限期内，尚未提交缴费凭证' : '尚未提交缴费凭证'}</div>`) + repairBtn + recoverBtn;
+    const sheet = $('#sheet');
+    $('#panel').innerHTML = `
+      <h2>${esc(r.honor)} ${esc(r.name)} <button id="xClose">×</button></h2>
+      <div class="kv">
+        <span>创建人</span><b>${esc(r.creator)}（${esc(r.relation || '亲属')}）</b>
+        <span>第一位逝者</span><b>${person(d.deceased)}</b>
+        ${d.deceased2 && d.deceased2.name ? `<span>第二位逝者</span><b>${person(d.deceased2)}</b>` : ''}
+        <span>页面状态</span><b>${r.blocked ? '平台已下线' : (d.status === 'published' ? '已发布' : d.status === 'offline' ? '已下线' : '草稿')}</b>
+        <span>创建时间</span><b>${d.createdAt ? new Date(d.createdAt).toLocaleString('zh-CN') : '—'}</b>
+        <span>发布时间</span><b>${d.publishedAt ? new Date(d.publishedAt).toLocaleString('zh-CN') : '—'}</b>
+        <span>证明审核</span><b>${a.cert === 'approved' ? '已通过' : a.cert === 'rejected' ? '已驳回' : '待审核'}${kvTrail(a.certBy, a.certAt)}${a.certNote ? ' · ' + esc(a.certNote) : ''}</b>
+        <span>缴费时间</span><b>${a.payAt ? new Date(a.payAt).toLocaleString('zh-CN') + (a.legacy ? '（历史数据，按已到账计）' : '')
+          : (a.pay === 'confirmed' && (d.plan && d.plan.startAt) ? new Date(d.plan.startAt).toLocaleString('zh-CN') + '（套餐起算，历史数据）'
+          : (d.publishedAt ? '未到账（发布起 30 天内）' : '—'))}</b>
+        <span>缴费状态</span><b>${a.pay === 'confirmed' ? '已到账'
+          : r.payOverdue ? '已逾期自动下架'
+            : a.pay === 'rejected' ? '凭证未通过（可重新上传）'
+              : a.pay === 'pending' ? '凭证待核对'
+                : a.pay === 'grace' ? '宽限期内（未缴费）' : '未缴费'}${kvTrail(a.payBy, a.payAt)}${a.payNote ? ' · ' + esc(a.payNote) : ''}</b>
+        ${a.pay !== 'confirmed' && r.payDueAt ? `<span>缴费截止</span><b>${new Date(r.payDueAt).toLocaleDateString('zh-CN')}${r.payOverdue
+          ? `（已逾期 · 资料保留至 ${new Date(G.keepUntil(r.doc)).toLocaleDateString('zh-CN')}）`
+          : `（剩 ${r.payLeft} 天）`}</b>` : ''}
+        ${r.payReq ? `<span>应缴费用</span><b>${r.payReq.years} 年版 ¥${r.payReq.price}${r.payReq.no ? ' · 凭证单号 ' + esc(r.payReq.no) : ''} · 提交于 ${new Date(r.payReq.at || 0).toLocaleString('zh-CN')}</b>` : ''}
+        ${r.payReq && r.payReq.memo ? `<span>付款留言</span><b>${esc(r.payReq.memo)}　<span class="hint" style="font-weight:400">（凭证备注应与此一致：主角 + 几年）</span></b>` : ''}
+        ${r.plan ? `<span>有效期至</span><b>${new Date(r.plan.expireAt).toLocaleDateString('zh-CN')}（${r.plan.years} 年版）</b>` : ''}
+        <span>纪念页</span><b>${esc(G.publicLink(r.id))}</b>
+      </div>
+      <div class="shots">
+        <div class="shot" data-img="death"><div class="none">加载中…</div><em>死亡证明 / 相关照片</em></div>
+        <div class="shot" data-img="death2"><div class="none">加载中…</div><em>第二位逝者证明（可选）</em></div>
+        <div class="shot" data-img="kin"><div class="none">加载中…</div><em>亲属关系证明</em></div>
+        <div class="shot" data-img="proof"><div class="none">加载中…</div><em>付款凭证（缴费核对用）</em></div>
+      </div>
+      <div class="sec">
+        <h3>证明审核</h3>
+        ${certBlock}
+      </div>
+      <div class="sec">
+        <h3>付款复核</h3>
+        ${payBlock}
+      </div>
+      ${r.recover && r.recover.status === 'pending' ? `<div class="sec">
+        <h3>找回申请</h3>
+        <div class="row">
+          <span class="hint">${esc(r.recover.name || '')} 用手机尾号 ${esc((r.phone || '').slice(-4))} 申请恢复管理权 · ${new Date(r.recover.at || 0).toLocaleString('zh-CN')}</span>
+        </div>
+        <div class="row" style="margin-top:.5rem">
+          <button class="btn btn-sm btn-p" id="sRecover">同意找回</button>
+          <button class="btn btn-sm btn-r" id="sRefuse">拒绝</button>
+        </div>
+      </div>` : ''}
+      <div class="sec">
+        <h3>处理记录</h3>
+        <div id="opList" class="hint">加载中…</div>
+      </div>
+      <div class="sec">
+        <h3>平台管控（优先级最高）</h3>
+        <div class="row">
+          ${r.blocked
+            ? '<button class="btn btn-sm" id="sUnblock">解除下线</button>'
+            : '<button class="btn btn-sm btn-r" id="sBlock">强制下线</button>'}
+          <a class="btn btn-sm" href="${esc(G.withShareCode('memorial.html?id=' + encodeURIComponent(r.id) + '&_v=' + Date.now()))}" target="_blank" rel="noopener">打开纪念页</a>
+        </div>
+        <p class="hint">下线只停「对外访问」，创建人的后台照常能登录、编辑和保存资料；他自己解除不了，只有这里能解。</p>
+      </div>`;
+    sheet.classList.add('on');
+    $('#xClose').addEventListener('click', closeSheet);
+    sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); }, { once: true });
+
+    const done = fn => () => { closeSheet(); fn(r); };
+    const bp = $('#sPass'), br = $('#sReject'), bpa = $('#sPaid'), bu = $('#sUnpay'), bb = $('#sBlock'), bu2 = $('#sUnblock');
+    bp && bp.addEventListener('click', done(passCert));
+    br && br.addEventListener('click', done(rejectCert));
+    bpa && bpa.addEventListener('click', done(confirmPay));
+    bu && bu.addEventListener('click', done(rejectPay));
+    const bgl = $('#sGoLive');
+    bgl && bgl.addEventListener('click', done(repairGoLive));
+    const sr = $('#sRecover'), sf = $('#sRefuse');
+    sr && sr.addEventListener('click', done(approveRecover));
+    sf && sf.addEventListener('click', done(refuseRecover));
+    bb && bb.addEventListener('click', done(r2 => blockPage(r2, true)));
+    bu2 && bu2.addEventListener('click', done(r2 => blockPage(r2, false)));
+
+    fillShot('death', r.deathImg);
+    fillShot('death2', r.deathImg2);
+    fillShot('kin', r.kinImg);
+    fillShot('proof', r.payProof);
+    if (window.YGC && YGC.listOps) {
+      YGC.listOps(r.id, 10).then(ops => {
+        const box = $('#opList'); if (!box) return;
+        box.innerHTML = (ops && ops.length)
+          ? ops.map(o => `<div>${esc(o.by || '未署名')} · ${new Date(o.at || 0).toLocaleString('zh-CN')} · ${esc(o.act || '')}${o.note ? ' · ' + esc(o.note) : ''}</div>`).join('')
+          : '暂无流水（本次上线前的处理没有记录）';
+      });
+    }
+  }
+  /* ---------------- 注册空号清理（2026-11-21）----------------
+     规则：注册满 7 天 + 无死亡证明/照片上传 + 不关联已上线纪念页 + 员工未延后。
+     服务端在删除瞬间重新逐条校验，这里只做预览与触发；走 staffExec 员工会话。 */
+  const idleMask = p => String(p || '').replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2');
+  async function openIdleScan() {
+    const sheet = $('#sheet');
+    $('#panel').innerHTML = '<h2>清理空号 <button id="xClose">×</button></h2><p class="hint">正在扫描…</p>';
+    sheet.classList.add('on');
+    $('#xClose').addEventListener('click', closeSheet);
+    const res = (window.YGC && YGC.staffExec) ? await YGC.staffExec('idle_scan', {}) : null;
+    if (!res || !res.ok) {
+      $('#panel').innerHTML = '<h2>清理空号 <button id="xClose">×</button></h2><p class="hint" style="color:#B23">扫描失败：' + esc((res && res.msg) || '员工会话失效，请重新登录') + '</p>';
+      $('#xClose').addEventListener('click', closeSheet);
+      return;
+    }
+    const rows = res.data || [];
+    const clear = rows.filter(r => r.clearable);
+    const list = rows.map(r => {
+      const tags = [];
+      if (r.pubrel) tags.push('关联已上线页');
+      if (r.expressed) tags.push('有上传表达');
+      if (r.deferred) tags.push('已延后');
+      if (r.clearable) tags.push('<b style="color:#B23">可清除</b>');
+      return `<div class="dl" style="padding:.4rem 0;border-bottom:1px solid var(--line)">
+        <b>${esc(r.name || '未命名')}</b> · ${esc(idleMask(r.phone)) || '—'} · 注册 ${r.age_days} 天
+        ${tags.length ? '<span class="hint"> · ' + tags.join(' / ') + '</span>' : ''}</div>`;
+    }).join('');
+    $('#panel').innerHTML = `<h2>清理空号 <button id="xClose">×</button></h2>
+      <p class="hint">规则：注册满 7 天 · 创建页无死亡证明/照片上传 · 不关联任何已上线纪念页 · 员工未延后。四项全部满足才会清除（账号及登录会话），手机号释放可重新注册。</p>
+      <div style="max-height:46vh;overflow:auto;margin:.7rem 0">${list || '<div class="hint">暂无注册用户</div>'}</div>
+      <p class="hint">本次可清除 <b style="color:#B23">${clear.length}</b> 个；其余全部受保护。删除在服务端二次校验，不会误伤。</p>
+      <div style="display:flex;gap:.6rem;margin-top:.8rem">
+        <button class="btn" id="idleCancel">取消</button>
+        <button class="btn btn-p" id="idleDo" ${clear.length ? '' : 'disabled'}>确认清除 ${clear.length} 个</button>
+      </div>`;
+    $('#xClose').addEventListener('click', closeSheet);
+    $('#idleCancel').addEventListener('click', closeSheet);
+    $('#idleDo').addEventListener('click', async () => {
+      if (!confirm('确认清除这 ' + clear.length + ' 个空号？此操作不可恢复。')) return;
+      const r2 = await YGC.staffExec('idle_cleanup', {});
+      closeSheet();
+      if (r2 && r2.ok) { toast('已清除 ' + (r2.removed || 0) + ' 个空号'); loadDir(); }
+      else toast('清理失败：' + ((r2 && r2.msg) || '请重试'));
+    });
+  }
+  async function idleDeferOne(uid) {
+    if (!confirm('对该用户延后一周再清理？')) return;
+    const r = (window.YGC && YGC.staffExec) ? await YGC.staffExec('idle_defer', { uid: uid, days: 7 }) : null;
+    if (r && r.ok) { toast('已延后一周'); loadDir(); }
+    else toast('操作失败：' + ((r && r.msg) || '请重试'));
+  }
+
+  function closeSheet() { $('#sheet').classList.remove('on'); }
+
+  /* ---------------- 修改自己的口令（2026-11-13）----------------
+     云端 yg_staff_change_pin 只改当前会话对应的那一行，且必须验原口令；
+     改完会踢掉该账号其它设备上的会话，当前这台保持登录。 */
+  function openChangePin() {
+    const inp = 'width:100%;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 .8rem;font-size:.85rem;background:#fff;margin-top:.6rem';
+    $('#panel').innerHTML = `
+      <h2>修改口令 <button id="xClose">×</button></h2>
+      <p class="hint" style="margin-top:.5rem">只改你自己的员工账号。需验证原口令；修改后其它设备上的登录会被退出，当前这台保持登录。</p>
+      <div class="sec">
+        <input id="cpOld" type="password" placeholder="原口令" autocomplete="current-password" style="${inp}">
+        <input id="cpNew" type="password" placeholder="新口令（至少 6 位）" autocomplete="new-password" style="${inp}">
+        <input id="cpNew2" type="password" placeholder="再输一次新口令" autocomplete="new-password" style="${inp}">
+        <div class="row" style="margin-top:.9rem"><button class="btn btn-sm btn-p" id="cpGo">确认修改</button></div>
+        <p id="cpErr" style="color:var(--red);font-size:.78rem;margin-top:.6rem;display:none"></p>
+      </div>`;
+    $('#sheet').classList.add('on');
+    $('#xClose').addEventListener('click', closeSheet);
+    const err = $('#cpErr');
+    const bad = m => { err.textContent = m; err.style.display = 'block'; };
+    const go = async () => {
+      err.style.display = 'none';
+      const oldPin = ($('#cpOld').value || '').trim();
+      const p1 = ($('#cpNew').value || '').trim();
+      const p2 = ($('#cpNew2').value || '').trim();
+      if (!oldPin) return bad('请填写原口令');
+      if (p1.length < 6) return bad('新口令至少 6 位');
+      if (p1 !== p2) return bad('两次输入的新口令不一致');
+      if (p1 === oldPin) return bad('新口令不能和原口令相同');
+      if (!(window.YGC && YGC.ok)) return bad('云服务未连接，请稍后重试');
+      const btn = $('#cpGo');
+      btn.disabled = true; btn.textContent = '正在修改…';
+      let r = null;
+      try { r = await YGC.staffChangePin(oldPin, p1); } catch (_) { }
+      btn.disabled = false; btn.textContent = '确认修改';
+      if (!r || !r.ok) { bad((r && r.msg) || '修改失败，请稍后重试'); return; }
+      closeSheet();
+      toast('口令已修改，其它设备需重新登录');
+    };
+    $('#cpGo').addEventListener('click', go);
+    ['#cpOld', '#cpNew', '#cpNew2'].forEach(s => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+  }
+
+  const SHOT_NAME = { death: '死亡证明 / 相关照片', death2: '第二位逝者证明（可选）', kin: '亲属关系证明', proof: '付款凭证（缴费核对用）' };
+  async function fillShot(kind, token) {
+    const box = document.querySelector(`.shot[data-img="${kind}"]`);
+    if (!box) return;
+    const label = SHOT_NAME[kind] || kind;
+    if (!token) { box.innerHTML = '<div class="none">未上传</div><em>' + label + '</em>'; return; }
+    let src = token;
+    if (token.slice(0, 5) !== 'data:' && window.YGC && YGC.resolveMedia) {
+      try { src = await YGC.resolveMedia(token) || ''; } catch (_) { src = ''; }
+    }
+    if (!src) { box.innerHTML = '<div class="none">图片读取失败</div><em>' + label + '</em>'; return; }
+    box.innerHTML = `<img src="${src}" alt=""><em>${label}</em>`;
+    box.querySelector('img').addEventListener('click', () => {
+      $('#viewerImg').src = src; $('#viewer').classList.add('on');
+    });
+  }
+  $('#viewer').addEventListener('click', () => $('#viewer').classList.remove('on'));
+
+  /* ---------------- 成员管理（仅管理员，v20261103-77） ---------------- */
+  function inviteLink(code) {
+    const q = '?invite=' + encodeURIComponent(code);
+    const sc = (G.shareCode && G.shareCode()) || '';
+    return location.origin + location.pathname + q + (sc ? '&sharecode=' + encodeURIComponent(sc) : '');
+  }
+  async function openStaff() {
+    if (!isOwner()) { toast('只有管理员可以管理成员'); return; }
+    const list = (window.YGC && YGC.listStaff) ? (await YGC.listStaff()) : null;
+    if (!list) { toast('云服务未连接，成员列表需要联网'); return; }
+    state.staff = list;
+    const rows = list.map(st => {
+      const badge = st.status === 'active' ? '<i class="chip ok">已加入</i>'
+        : st.status === 'disabled' ? '<i class="chip off">已停用</i>' : '<i class="chip wait">待接受邀请</i>';
+      const role = st.role === 'owner' ? '<i class="chip">管理员</i>' : '';
+      const sub = st.status === 'invited'
+        ? '邀请码 ' + esc(st.invite || '—') + (st.invite_exp ? ' · ' + tshort(st.invite_exp) + ' 过期' : '')
+        : '加入 ' + tshort(st.joined_at || st.created_at) + (st.last_at ? ' · 最近登录 ' + tshort(st.last_at) : '');
+      const act = st.role === 'owner' ? ''
+        : st.status === 'active' ? `<button class="btn btn-sm btn-r" data-st="off" data-id="${esc(st.id)}">停用</button>`
+          : `<button class="btn btn-sm" data-st="on" data-id="${esc(st.id)}">启用</button>`;
+      return `<div style="display:flex;justify-content:space-between;gap:.6rem;align-items:center;padding:.55rem 0;border-bottom:1px solid var(--line)">
+        <div><div><b>${esc(st.name || '（未命名邀请）')}</b> ${role}${badge}</div><div class="hint">${sub}</div></div>
+        <div>${act}</div></div>`;
+    }).join('') || '<div class="hint">还没有员工，点上面的按钮生成邀请链接。</div>';
+
+    $('#panel').innerHTML = `
+      <h2>运营成员 <button id="xClose">×</button></h2>
+      <p class="hint">员工凭邀请链接加入，设置自己的姓名和口令。邀请 24 小时有效、只能用一次。<br>
+      加入后，他做的每一次审核都会记上名字和时间，事后改判也留在流水里。</p>
+      <div class="sec">
+        <div class="row"><button class="btn btn-sm btn-p" id="stInvite">生成邀请链接</button></div>
+        <div id="inviteBox"></div>
+      </div>
+      <div class="sec"><h3>成员 ${list.length} 人</h3><div>${rows}</div></div>`;
+    $('#sheet').classList.add('on');
+    $('#xClose').addEventListener('click', closeSheet);
+
+    $('#stInvite').addEventListener('click', async () => {
+      if (!(window.YGC && YGC.ok)) { toast('云服务未连接'); return; }
+      const code = (YGC.randHex(4) || '').toUpperCase();
+      const ok = await YGC.pushStaff({
+        id: 'st_' + YGC.randHex(6), name: '', role: 'staff', status: 'invited',
+        invite: code, invite_exp: Date.now() + 86400e3, created_at: Date.now(), created_by: who()
+      });
+      if (!ok) { toast('生成失败，请稍后重试'); return; }
+      const link = inviteLink(code);
+      $('#inviteBox').innerHTML = `
+        <div style="display:flex;gap:.5rem;margin-top:.7rem">
+          <input id="invLink" readonly value="${esc(link)}"
+            style="flex:1;height:36px;border:1px solid var(--line);border-radius:10px;padding:0 .7rem;font-size:.78rem;background:#fff">
+          <button class="btn btn-sm btn-p" id="invCopy">复制</button>
+        </div>
+        <p class="hint">把链接发给员工。对方打开后设置姓名和口令即加入，链接 24 小时内有效、只能用一次。</p>`;
+      $('#invCopy').addEventListener('click', () => {
+        const v = $('#invLink').value;
+        if (navigator.clipboard) navigator.clipboard.writeText(v).then(() => toast('已复制邀请链接'), () => toast('复制失败，请手动选中'));
+        else { const el = $('#invLink'); el.select(); try { document.execCommand('copy'); toast('已复制邀请链接'); } catch (_) { toast('请手动复制'); } }
+      });
+      toast('邀请已生成，链接 24 小时内有效');
+    });
+
+    $('#panel').querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', async () => {
+      const id = b.dataset.id, next = b.dataset.st === 'on' ? 'active' : 'disabled';
+      const ok = await YGC.pushStaff({ id, status: next });
+      if (ok) { toast(next === 'active' ? '已启用' : '已停用，对方将无法登录'); openStaff(); }
+      else toast('操作失败，请稍后重试');
+    }));
+  }
+  $('#staffBtn').addEventListener('click', openStaff);
+  $('#pinBtn').addEventListener('click', openChangePin);
+
+  /* ---------------- 名录 / 用户（2026-11-20）----------------
+     注册用户 = 所有用户总表（yg_identities，含手机号，展示打码）。
+     「创建人 · 纪念页 · 亲友」= 所属关系树：创建人 → 其名下各纪念页 → 每页亲友。
+     手机号中间 4 位一律打码；搜索用未打码的原值，方便「报号核对」。 */
+  const DIR_TABS = [
+    { k: 'ident', n: '注册用户' }, { k: 'tree', n: '创建人 · 纪念页 · 亲友' }
+  ];
+  const mf = p => (window.YGC && YGC.maskMiddle4) ? YGC.maskMiddle4(p) : mask(p);
+
+  async function loadDir() {
+    state.idents = []; state.family = [];
+    try {
+      if (window.YGC && YGC.ok) {
+        const [ids, fam] = await Promise.all([
+          YGC.listIdentities ? YGC.listIdentities() : Promise.resolve(null),
+          YGC.listFamilyAll ? YGC.listFamilyAll() : Promise.resolve(null)
+        ]);
+        if (ids) state.idents = ids;
+        if (fam) state.family = fam;
+      }
+    } catch (_) {}
+    state.dirLoadedAt = Date.now();
+    renderDir();
+  }
+
+  function renderDir() {
+    /* 注册用户总表 = yg_identities 注册账号 + yg_family 亲友登记（未注册者并入，按姓名关联） */
+    const buildPeople = () => {
+      const people = [];
+      const byUid = {}, byName = {};
+      state.idents.forEach(u => {
+        const o = { uid: u.uid, name: u.name || '未命名', phone: u.phone || '', wx: u.wx || '',
+          createdAt: Number(u.created_at) || 0, reg: true, createdMids: {}, joined: [], idRows: 1 };
+        people.push(o); byUid[o.uid] = o; byName[o.name] = o;
+      });
+      /* 同一个人可能在同一页留下两条登记（登录身份 id_… 与口令身份 ps_… 各一条），
+         展示时按 mid 归并；优先保留已认证、关系更具体（非默认「亲友」）的那条。 */
+      const addJoined = (o, f) => {
+        const item = { mid: f.mid, rel: f.rel || '', role: f.role || 'guest', verified: !!f.verified };
+        const hit = o.joined.find(j => j.mid === f.mid);
+        if (!hit) { o.joined.push(item); return; }
+        const better = (a, b) => (a.verified ? 1 : 0) - (b.verified ? 1 : 0)
+          || ((a.rel && a.rel !== '亲友') ? 1 : 0) - ((b.rel && b.rel !== '亲友') ? 1 : 0);
+        if (better(item, hit) > 0) Object.assign(hit, item);
+      };
+      state.family.forEach(f => {
+        const o = byUid[f.uid] || byName[f.name || ''];
+        if (o) {
+          if (f.role === 'creator') o.createdMids[f.mid] = { mid: f.mid, rel: f.rel || '' };
+          else addJoined(o, f);
+        } else {
+          const o2 = { uid: f.uid || '', name: f.name || '未命名', phone: '', wx: '',
+            createdAt: 0, reg: false, createdMids: {}, joined: [], idRows: 1 };
+          if (f.role === 'creator') o2.createdMids[f.mid] = { mid: f.mid, rel: f.rel || '' };
+          else addJoined(o2, f);
+          people.push(o2); if (o2.uid) byUid[o2.uid] = o2; byName[o2.name] = o2;
+        }
+      });
+      /* 创建页信息以 yg_docs.creator 为准补全 */
+      state.rows.forEach(r => {
+        const cr = (r.doc && r.doc.creator) || {};
+        const o = (cr.uid && byUid[cr.uid]) || byName[cr.name || r.creator || ''];
+        if (o) o.createdMids[r.id] = { mid: r.id, rel: cr.relation || '' };
+      });
+      people.forEach(o => {
+        o.created = Object.values(o.createdMids);
+        o.joined.sort((a, b) => (b.verified ? 1 : 0) - (a.verified ? 1 : 0));
+      });
+      return people;
+    };
+
+    const c = {
+      ident: buildPeople().length,
+      tree: (() => { const s = {}; state.rows.forEach(r => { if (r.creator && r.creator !== '—') s[r.creator] = 1; }); return Object.keys(s).length; })(),
+      family: state.family.length
+    };
+    $('#dirTabs').innerHTML = DIR_TABS.map(t =>
+      `<button class="tab${state.dirTab === t.k ? ' on' : ''}" data-dt="${t.k}">${t.n}<b>${c[t.k] || 0}</b></button>`).join('');
+    $('#dirTabs').querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+      state.dirTab = b.dataset.dt; renderDir();
+    }));
+
+    const kw = state.dirKw.trim().toLowerCase();
+    const hit = (...xs) => !kw || xs.some(x => String(x == null ? '' : x).toLowerCase().indexOf(kw) >= 0);
+    let html = '';
+
+    if (state.dirTab === 'ident') {
+      /* 注册用户 = 所有进入过系统的人：注册账号 + 未注册的亲友登记。
+         点击卡片展开完整注册信息（手机打码展示）。 */
+      const people = buildPeople().filter(o => hit(o.name, o.phone, o.uid,
+        o.created.map(p => p.mid).concat(o.joined.map(j => j.mid)).join(' ')));
+      const pageName = mid => { const r = state.rows.find(x => x.id === mid); return r ? r.name : (mid || '—'); };
+      const rows = people.map((o, idx) => {
+        const when = o.createdAt ? new Date(o.createdAt).toLocaleString('zh-CN') : '';
+        const createdHtml = o.created.length ? `<div class="dl"><b>创建</b>：${o.created.map(p => '「' + esc(pageName(p.mid)) + '」').join('、')}</div>` : '';
+        const joinedHtml = o.joined.length ? `<div class="dl"><b>亲友认证</b>：${o.joined.map(j => '「' + esc(pageName(j.mid)) + '」' + (j.rel ? '（' + esc(j.rel) + '）' : '')).join('、')}</div>` : '';
+        const detailId = 'ident_' + String(o.uid || o.name).replace(/[^a-zA-Z0-9_-]/g, '_');
+        return `<div class="dircard" data-uid="${esc(o.uid || '')}" style="cursor:pointer" data-toggle="${detailId}">
+          <div><div class="dn"><span class="seq">${idx + 1}.</span>${esc(o.name)}${o.reg ? '<span class="tag">注册用户</span>' : '<span class="tag" style="background:#F0EDE6;color:#8A8577">未注册 · 亲友登记</span>'}</div>
+            <div class="dl">手机 ${esc(mf(o.phone) || '—')}${when ? ' · 注册 ' + when : ''}</div>
+            ${createdHtml}${joinedHtml}
+            ${!o.created.length && !o.joined.length ? '<div class="dl">暂无关联纪念页</div>' : ''}
+            <div class="pinfo" id="${detailId}" hidden style="margin-top:.5rem;padding:.6rem .75rem;background:#F7F5F0;border-radius:10px;font-size:.88rem">
+              <div class="dl">注册状态：${o.reg ? '已注册（口令登录）' : '未注册（仅完成亲友登记，无账号）'}</div>
+              <div class="dl">手机：${esc(mf(o.phone) || '未留')}</div>
+              ${when ? `<div class="dl">注册时间：${when}</div>` : ''}
+              <div class="dl">用户 ID：${esc(o.uid || '—')}</div>
+              ${o.reg ? `<div class="dl"><button class="linklike idle-defer" data-uid="${esc(o.uid || '')}" style="color:#0B5AA6;text-decoration:underline;font-size:.82rem">延后一周再清理</button></div>` : ''}
+              ${o.created.length ? `<div class="dl">创建的纪念页：${o.created.map(p => esc(pageName(p.mid))).join('、')}</div>` : ''}
+              ${o.joined.length ? `<div class="dl">认证参与的纪念页：${o.joined.map(j => '「' + esc(pageName(j.mid)) + '」' + esc(j.rel || '')).join('、')}</div>` : ''}
+            </div></div>
+          <div class="dr">ID ${esc(String(o.uid || '').slice(-8))}</div>
+        </div>`;
+      }).join('');
+      html = rows ? '<div class="dirgrid">' + rows + '</div>' : '<div class="hint" style="padding:1rem 0">没有匹配的用户</div>';
+      setTimeout(() => {
+        const ib = $('#idleBtn'); if (ib) ib.onclick = openIdleScan;
+        $('#dirList').querySelectorAll('.idle-defer').forEach(b =>
+          b.addEventListener('click', e => { e.stopPropagation(); idleDeferOne(b.dataset.uid); }));
+      }, 0);
+
+    } else {
+      /* 创建人 → 纪念页 → 亲友：所属关系树。
+         同页同人多条登记自动去重（按姓名合并，角色取最高：创建人>共同创建人>亲友）。
+         搜索命中创建人 → 整树全显；命中页名 → 该页全显；只命中亲友 → 该页只显示命中的亲友。 */
+      const famOf = mid => {
+        const m = {};
+        state.family.filter(f => f.mid === mid).forEach(f => {
+          const k = f.name || '未命名';
+          if (!m[k]) m[k] = { uid: f.uid || '', name: k, rel: f.rel || '', role: f.role || 'guest',
+            verified: !!f.verified, at: Number(f.at) || 0, count: 1 };
+          else {
+            m[k].count++;
+            if (f.verified) m[k].verified = true;
+            const ts = Number(f.at) || 0;
+            if (ts && (!m[k].at || ts < m[k].at)) m[k].at = ts;
+            const rank = r => r === 'creator' ? 3 : r === 'core' ? 2 : 1;
+            if (rank(f.role) > rank(m[k].role)) { m[k].role = f.role; m[k].rel = f.rel || m[k].rel; }
+            if (f.uid && !m[k].uid) m[k].uid = f.uid;
+          }
+        });
+        return Object.values(m);
+      };
+      const roleTagOf = f => f.role === 'creator' ? '<span class="tag creator">创建人</span>'
+        : f.role === 'core' ? '<span class="tag core">共同创建人</span>' : '';
+      const map = {};
+      state.rows.forEach(r => {
+        const cr = (r.doc && r.doc.creator) || {};
+        const key = cr.name || r.creator || '未命名';
+        if (!map[key]) map[key] = { name: key, rel: cr.relation || r.relation || '', uid: cr.uid || '', phones: {}, pages: [] };
+        map[key].pages.push(r);
+        const ph = (r.phone || '');
+        if (ph) map[key].phones[ph] = 1;
+      });
+      /* 用注册用户表补手机号（存原值，展示时打码） */
+      Object.keys(map).forEach(k => {
+        const u = state.idents.find(x => x.uid && x.uid === map[k].uid) ||
+                  state.idents.find(x => x.name === k);
+        if (u && u.phone) map[k].phones[u.phone] = 1;
+      });
+      /* 人员注册信息展开块（树内点击可见） */
+      const pidOf = k => 'pinfo_' + String(k).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const regInfo = (uid, name, idKey) => {
+        const u = state.idents.find(x => (uid && x.uid === uid) || x.name === name);
+        const mid2 = {};
+        state.family.filter(f => f.name === name).forEach(f => { mid2[f.mid] = (f.rel || '亲友'); });
+        state.rows.forEach(r => { const cr = (r.doc && r.doc.creator) || {}; if ((cr.uid && cr.uid === uid) || cr.name === name) mid2[r.id] = '创建人'; });
+        const when = u && u.created_at ? new Date(Number(u.created_at)).toLocaleString('zh-CN') : '';
+        return `<div class="pinfo" id="${pidOf(idKey)}" hidden style="margin:.45rem 0 0;padding:.55rem .7rem;background:#EFEBE2;border-radius:10px;font-size:.86rem">
+          <div class="dl">注册状态：${u ? '已注册（口令登录）' : '未注册（仅亲友登记，无账号）'}</div>
+          <div class="dl">手机：${esc(mf((u && u.phone) || '') || '未留')}</div>
+          ${when ? `<div class="dl">注册时间：${when}</div>` : ''}
+          <div class="dl">用户 ID：${esc((u && u.uid) || uid || '—')}</div>
+          <div class="dl">关联纪念页：${Object.keys(mid2).map(mid => { const r = state.rows.find(x => x.id === mid); return '「' + esc(r ? r.name : mid) + '」' + esc(mid2[mid]); }).join('、') || '—'}</div>
+        </div>`;
+      };
+      const treeCard = k => {
+        const o = map[k];
+        const self = hit(o.name, o.rel, o.uid, Object.keys(o.phones).join(' '));
+        let famTotal = 0;
+        const headId = pidOf('head_' + (o.uid || k));
+        const pagesHtml = o.pages.map(p => {
+          const fam = famOf(p.id);
+          const fShow = (self || hit(p.name)) ? fam : fam.filter(f => hit(f.name, f.rel));
+          famTotal += fam.length;
+          if (!fShow.length && kw && !hit(p.name) && !self) return '';
+          const famHtml = fShow.map(f => {
+            const fid = pidOf(p.id + '_' + (f.uid || f.name));
+            const when = f.at ? new Date(f.at).toLocaleDateString('zh-CN') : '';
+            return `<div class="dl" style="margin:.3rem 0 0 1rem;padding-left:.75rem;border-left:2px solid var(--line);cursor:pointer" data-toggle="${fid}">
+              ${esc(f.role === 'creator' ? '创建' : '亲友')} <b>${esc(f.name)}</b> · ${esc(f.rel || '亲友')}${f.verified ? ' · 已认证' : ''}${when ? ' · 登记于 ' + when : ''} ${roleTagOf(f)}${f.count > 1 ? '<span class="dl" style="font-size:.78rem">（合并 ' + f.count + ' 条登记）</span>' : ''}
+              ${regInfo(f.uid, f.name, p.id + '_' + (f.uid || f.name))}
+            </div>`;
+          }).join('');
+          return `<div style="margin:.55rem 0 0;padding:.55rem .75rem;background:#F7F5F0;border-radius:10px">
+            <div class="dn" style="font-size:.95rem">纪念页「${esc(p.name)}」${p.blocked ? ' · 已下线' : (p.doc && p.doc.status === 'published' ? ' · 已发布' : '')}</div>
+            ${famHtml || '<div class="dl" style="margin:.3rem 0 0">暂无亲友登记</div>'}
+          </div>`;
+        }).join('');
+        const phones = [...new Set(Object.keys(o.phones).map(mf))];
+        return `<div class="dircard">
+          <div><div class="dn" style="cursor:pointer" data-toggle="${headId}">${esc(o.name)}<span class="tag creator">创建人</span></div>
+            <div class="dl">身份 ${esc(o.rel || '亲属')} · 名下 ${o.pages.length} 个纪念页 · 共 ${famTotal} 位亲友</div>
+            ${phones.length ? `<div class="dl">手机 ${esc(phones.join('、'))}</div>` : ''}
+            ${regInfo(o.uid, o.name, 'head_' + (o.uid || k))}
+            ${pagesHtml}</div>
+          <div class="dr">${o.uid ? 'ID ' + esc(String(o.uid).slice(-8)) : ''}</div>
+        </div>`;
+      };
+      const rows = Object.keys(map).filter(k => {
+        const o = map[k];
+        if (hit(o.name, o.rel, o.uid, Object.keys(o.phones).join(' '))) return true;
+        return o.pages.some(p => hit(p.name) || famOf(p.id).some(f => hit(f.name, f.rel)));
+      }).map(treeCard).join('');
+      html = rows || '<div class="hint" style="padding:1rem 0">没有匹配的创建人</div>';
+    }
+
+    $('#dirList').innerHTML = html;
+    /* 点击创建人/亲友行 → 展开/收起注册信息 */
+    $('#dirList').querySelectorAll('[data-toggle]').forEach(el => {
+      el.addEventListener('click', () => {
+        const box = document.getElementById(el.dataset.toggle);
+        if (box) box.hidden = !box.hidden;
+      });
+    });
+    $('#dirEmpty').hidden = true;
+    const creatorN = c.tree;
+    const unregN = buildPeople().filter(o => !o.reg).length;
+    $('#dirStat').textContent = `${kw ? '筛选 ' : '共 '}注册用户 ${c.ident}${unregN ? `（含未注册亲友登记 ${unregN}）` : ''} · 创建人 ${creatorN}（名下亲友登记 ${state.family.length} 条）· ${state.dirLoadedAt ? new Date(state.dirLoadedAt).toLocaleTimeString('zh-CN') : ''}`;
+  }
+
+  function switchView(v) {
+    state.view = v;
+    $('#pagesView').hidden = v !== 'pages';
+    $('#dirView').hidden = v !== 'dir';
+    $('#vPages').classList.toggle('on', v === 'pages');
+    $('#vDir').classList.toggle('on', v === 'dir');
+    if (v === 'dir' && !state.dirLoadedAt) loadDir();
+    else if (v === 'dir') renderDir();
+  }
+  $('#vPages').addEventListener('click', () => switchView('pages'));
+  $('#vDir').addEventListener('click', () => switchView('dir'));
+  $('#dirKw').addEventListener('input', e => { state.dirKw = e.target.value; renderDir(); });
+
+  /* ---------------- 启动 ---------------- */
+  $('#reload').addEventListener('click', () => { load(); loadDir(); toast('已刷新'); });
+  $('#kw').addEventListener('input', e => { state.kw = e.target.value; render(); });
+
+  /* 带邀请码打开：直接进「加入」流程，不显示登录门 */
+  const inviteCode = (() => {
+    try { return (new URLSearchParams(location.search).get('invite') || '').trim().toUpperCase(); } catch (_) { return ''; }
+  })();
+  if (inviteCode) {
+    $('#gate').hidden = true;
+    $('#joinGate').hidden = false;
+    $('#jGo').addEventListener('click', () => acceptInvite(inviteCode));
+    $('#jPin2').addEventListener('keydown', e => { if (e.key === 'Enter') acceptInvite(inviteCode); });
+    (async () => {
+      try {
+        if (!(window.YGC)) { $('#jTip').textContent = '云服务未加载，请检查网络后刷新'; return; }
+        const okc = await Promise.race([YGC.ready, new Promise(r => setTimeout(() => r(false), 6000))]);
+        if (!okc) { $('#jTip').textContent = '云服务暂时连不上，请检查网络后刷新'; return; }
+        const inv = await YGC.getStaffBy('invite', inviteCode);
+        $('#jTip').textContent = (inv && inv.status === 'invited')
+          ? '邀请有效，填写后即可加入团队。'
+          : '这条邀请已失效或已被使用，请让管理员重新生成。';
+        if (inv && inv.status === 'invited' && inv.invite_exp && inv.invite_exp < Date.now()) {
+          $('#jTip').textContent = '这条邀请已过期（24 小时有效），请让管理员重新生成。';
+        }
+      } catch (_) { }
+    })();
+  } else {
+    ME = readSession();
+    if (ME) enter();
+  }
+})();
+</script>
+</body>
+</html>
