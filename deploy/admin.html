@@ -93,6 +93,14 @@
   .viewbar{display:flex;gap:.4rem;margin:1rem 0 .2rem}
   .vbtn{height:38px;padding:0 1.05rem;border-radius:10px;font-size:.86rem;background:#fff;border:1px solid var(--line);color:var(--gray);font-weight:500}
   .vbtn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .chan-metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.6rem;margin:.7rem 0}
+  .cm{background:#fff;border:1px solid var(--line);border-radius:12px;padding:.75rem .9rem}
+  .cm .lab{font-size:.72rem;color:var(--gray)}
+  .cm .val{font-size:1.35rem;font-weight:700;color:var(--navy);margin-top:2px}
+  .cm .foot{font-size:.68rem;color:var(--gray);margin-top:2px}
+  .chan-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:.84rem}
+  .chan-table th{background:var(--sand);padding:.55rem .75rem;text-align:left;font-weight:600;color:var(--ink)}
+  .chan-table td{padding:.55rem .75rem;border-top:1px solid var(--line);white-space:nowrap}
   .dircard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:.7rem .85rem;display:flex;justify-content:space-between;gap:.7rem;align-items:flex-start}
   .dircard .dn{font-family:var(--serif);font-size:.98rem;color:var(--navy)}
   .dircard .dl{font-size:.78rem;color:var(--gray);margin-top:.2rem;line-height:1.7}
@@ -134,7 +142,7 @@
       <div class="brand">记得 · 运营后台<small>REMEMBER ME OPS</small></div>
       <div style="display:flex;gap:.45rem;align-items:center">
         <span class="hint" id="meName" style="margin-right:.2rem"></span>
-        <a class="btn btn-sm" id="cdBtn" href="/admin/channel/" target="_blank" rel="noopener" style="text-decoration:none">渠道数据</a><button class="btn btn-sm" id="staffBtn">成员</button>
+        <button class="btn btn-sm" id="staffBtn">成员</button>
         <button class="btn btn-sm" id="pinBtn">改口令</button>
         <button class="btn btn-sm" id="reload">刷新</button>
         <button class="btn btn-sm btn-g" id="logout">退出</button>
@@ -144,6 +152,7 @@
     <div class="viewbar">
       <button class="vbtn on" data-v="pages" id="vPages">纪念页</button>
       <button class="vbtn" data-v="dir" id="vDir">名录 / 用户</button>
+      <button class="vbtn" data-v="chan" id="vChan" style="display:none">渠道数据</button>
     </div>
 
     <div id="pagesView">
@@ -169,6 +178,18 @@
       </div>
       <div class="list" id="dirList"></div>
       <div class="empty" id="dirEmpty" hidden>没有匹配的记录</div>
+    </div>
+
+    <div id="chanView" hidden>
+      <div class="bar">
+        <span class="hint" id="chanStat">—</span>
+        <button class="btn btn-sm" id="chanRefresh" style="margin-left:auto">刷新</button>
+      </div>
+      <div class="chan-metrics" id="chanToday"></div>
+      <div class="hint" style="margin:.2rem 0 .2rem">本月累计（全渠道）</div>
+      <div class="chan-metrics" id="chanMonth"></div>
+      <div style="overflow:auto;margin-top:.6rem"><table class="chan-table" id="chanTable"></table></div>
+      <p class="hint" style="margin-top:.8rem">实时数据以 Apple 通知为准，通常滞后数分钟至一天。结算为系统月度预估，跨币种渠道各自结算。明细为整树口径（含子渠道）。</p>
     </div>
   </div>
 </div>
@@ -249,7 +270,6 @@
     saveSession();
     /* 管理员：云端下发渠道数据后台运营令牌，"渠道数据"按钮自动拼直达链接 */
     if (st.op_token) { try { localStorage.setItem('admin_op_token', st.op_token); } catch (_) { } }
-    updateCdHref();
     /* 最后登录时间由云端在签发会话时记录，页面不再回写成员表 */
     enter();
   }
@@ -260,6 +280,7 @@
     $('#app').hidden = false;
     $('#meName').textContent = who() + (isOwner() ? '（管理员）' : '');
     $('#staffBtn').style.display = isOwner() ? '' : 'none';
+    $('#vChan').style.display = isOwner() ? '' : 'none';
     load();
   }
 
@@ -305,14 +326,6 @@
   $('#pinGo').addEventListener('click', tryPin);
   $('#pin').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
   $('#staffName').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
-  /* 管理员登录后云端下发运营令牌（localStorage），"渠道数据"按钮自动拼 #op= 直达链接；
-     启动时也更新一次（会话恢复场景）。 */
-  function updateCdHref() {
-    const a = $('#cdBtn'); if (!a) return;
-    let t = ''; try { t = localStorage.getItem('admin_op_token') || ''; } catch (_) { }
-    a.href = '/admin/channel/' + (t ? '#op=' + encodeURIComponent(t) : '');
-  }
-  updateCdHref();
   $('#logout').addEventListener('click', async () => {
     try { if (window.YGC && YGC.staffLogout) await YGC.staffLogout(); } catch (_) { }
     try { sessionStorage.removeItem(SKEY); localStorage.removeItem('admin_op_token'); } catch (_) { }
@@ -1375,11 +1388,47 @@
     state.view = v;
     $('#pagesView').hidden = v !== 'pages';
     $('#dirView').hidden = v !== 'dir';
+    $('#chanView').hidden = v !== 'chan';
     $('#vPages').classList.toggle('on', v === 'pages');
     $('#vDir').classList.toggle('on', v === 'dir');
+    $('#vChan').classList.toggle('on', v === 'chan');
     if (v === 'dir' && !state.dirLoadedAt) loadDir();
     else if (v === 'dir') renderDir();
+    else if (v === 'chan') loadChanData(false);
   }
+
+  /* 渠道数据（仅管理员）：读登录时云端下发的运营令牌，调数据后台总览接口 */
+  let chanLoaded = false;
+  async function loadChanData(force) {
+    let t = ''; try { t = localStorage.getItem('admin_op_token') || ''; } catch (_) { }
+    if (!t) { $('#chanStat').textContent = '仅管理员可用：请退出后用管理员口令重新登录以开通'; return; }
+    if (chanLoaded && !force) return;
+    $('#chanStat').textContent = '加载中…';
+    try {
+      const r = await fetch('/api/v1/op/overview', { headers: { 'X-Channel-Token': t } });
+      if (r.status === 403) { $('#chanStat').textContent = '令牌无效：请退出后用管理员口令重新登录'; return; }
+      const j = await r.json();
+      const d = (j && j.data) || j;
+      const h = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+      const card = (lab, val, foot) => `<div class="cm"><div class="lab">${lab}</div><div class="val">${Number(val || 0).toLocaleString('zh-CN')}</div><div class="foot">${foot || ''}</div></div>`;
+      $('#chanToday').innerHTML =
+        card('点击', d.today.clicks, '今日 · 全渠道') + card('下载', d.today.installs, '今日') +
+        card('试用', d.today.trials, '今日') + card('订阅', d.today.subs, '今日') +
+        card('取消', d.today.cancels, '今日净额') + card('有效订阅', d.active_subscriptions, '全渠道存量');
+      $('#chanMonth').innerHTML =
+        card('点击', d.month.clicks, '本月') + card('下载', d.month.installs, '本月') +
+        card('试用', d.month.trials, '本月') + card('订阅', d.month.subs, '本月') +
+        card('取消', d.month.cancels, '本月净额');
+      const money = (v, cur) => (cur === 'USD' ? '$' : '¥') + (Number(v || 0) / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+      const rows = (d.channels || []).slice().sort((a, b) => b.active_subscriptions - a.active_subscriptions || b.month.subs - a.month.subs || a.code.localeCompare(b.code));
+      $('#chanTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
+        rows.map(x => `<tr><td><b>${h(x.code)}</b>${x.name ? ' · ' + h(x.name) : ''}</td><td>${x.status === 'active' ? '正常' : '停用'}</td><td>${x.sub_channels || '—'}</td><td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.today.subs}</td><td>${x.month.subs}</td><td>${x.active_subscriptions}</td><td>${money(x.month_settlement, x.currency)}</td><td>${h(x.currency || '—')}</td></tr>`).join('') + '</tbody>';
+      $('#chanStat').textContent = `更新于 ${new Date(d.updated_at).toLocaleTimeString('zh-CN')} · 结算月份 ${d.settle_month || ''}`;
+      chanLoaded = true;
+    } catch (e) { $('#chanStat').textContent = '加载失败：' + e.message; }
+  }
+  $('#vChan').addEventListener('click', () => switchView('chan'));
+  $('#chanRefresh').addEventListener('click', () => loadChanData(true));
   $('#vPages').addEventListener('click', () => switchView('pages'));
   $('#vDir').addEventListener('click', () => switchView('dir'));
   $('#dirKw').addEventListener('input', e => { state.dirKw = e.target.value; renderDir(); });
