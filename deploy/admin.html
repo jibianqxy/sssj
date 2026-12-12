@@ -190,10 +190,7 @@
       <div class="chan-metrics" id="chanMonth"></div>
       <div id="chanRegDist" style="margin:.6rem 0;display:flex;gap:20px;flex-wrap:wrap"></div>
       <div style="overflow:auto;margin-top:.6rem"><table class="chan-table" id="chanTable"></table></div>
-      <div class="hint" style="margin:.9rem 0 .2rem">渠道订阅收入（Apple 报表） <span id="campaignStat" style="opacity:.7"></span></div>
-      <div style="overflow:auto"><table class="chan-table" id="campaignTable"></table></div>
       <p class="hint" style="margin-top:.8rem">实时数据以 Apple 通知为准，通常滞后数分钟至一天。结算为系统月度预估，跨币种渠道各自结算。明细为整树口径（含子渠道）。</p>
-      <p class="hint" style="margin-top:.4rem">「渠道订阅收入」来自 Apple Analytics 报表，按天聚合、USD 估算、T+1~2 延迟，非实际到账金额；仅作渠道效果参考，结算以 Apple 通知逐笔口径为准。</p>
     </div>
   </div>
 </div>
@@ -220,7 +217,7 @@
     leads: [],                     /* 预约咨询需求单（首页「预约顾问」提交） */
     replyId: '', replyDraft: '',   /* 预约咨询回复编辑态 */
     view: 'pages',                 /* pages | dir */
-    dirTab: 'ident', dirKw: '',    /* 名录：ident 注册用户（所有用户）| tree 创建人·纪念页·亲友 所属树 */
+    dirTab: 'ident', dirKw: '', idSrc: {},    /* 名录：ident 注册用户（所有用户）| tree 创建人·纪念页·亲友 所属树；idSrc=uid→来源 */
     idents: [], family: [], dirLoadedAt: 0
   };
   const toast = (m, ms) => {
@@ -1167,16 +1164,17 @@
   const mf = p => (window.YGC && YGC.maskMiddle4) ? YGC.maskMiddle4(p) : mask(p);
 
   async function loadDir() {
-    state.idents = []; state.family = [];
+    state.idents = []; state.family = []; state.idSrc = {};
     try {
-      if (window.YGC && YGC.ok) {
-        const [ids, fam] = await Promise.all([
-          YGC.listIdentities ? YGC.listIdentities() : Promise.resolve(null),
-          YGC.listFamilyAll ? YGC.listFamilyAll() : Promise.resolve(null)
-        ]);
-        if (ids) state.idents = ids;
-        if (fam) state.family = fam;
-      }
+      const [ids, fam, src] = await Promise.all([
+        (window.YGC && YGC.listIdentities) ? YGC.listIdentities() : Promise.resolve(null),
+        (window.YGC && YGC.listFamilyAll) ? YGC.listFamilyAll() : Promise.resolve(null),
+        (window.YGC && YGC.rpc) ? YGC.rpc('yg_identity_sources', {}) : Promise.resolve(null)
+      ]);
+      if (ids) state.idents = ids;
+      if (fam) state.family = fam;
+      /* 用户来源：apple=App 内 Apple 登录建档；h5=网页口令注册。苹果账号若关联过 H5 旧账号则标记。 */
+      (src || []).forEach(r => { if (r && r.uid) state.idSrc[r.uid] = r; });
     } catch (_) {}
     state.dirLoadedAt = Date.now();
     renderDir();
@@ -1189,6 +1187,7 @@
       const byUid = {}, byName = {};
       state.idents.forEach(u => {
         const o = { uid: u.uid, name: u.name || '未命名', phone: u.phone || '', wx: u.wx || '',
+          src: state.idSrc[u.uid] || null,
           createdAt: Number(u.created_at) || 0, reg: true, createdMids: {}, joined: [], idRows: 1 };
         people.push(o); byUid[o.uid] = o; byName[o.name] = o;
       });
@@ -1247,20 +1246,32 @@
       /* 注册用户 = 所有进入过系统的人：注册账号 + 未注册的亲友登记。
          点击卡片展开完整注册信息（手机打码展示）。 */
       const people = buildPeople().filter(o => hit(o.name, o.phone, o.uid,
+        o.src ? (o.src.source === 'apple' ? '苹果app来源' : 'h5网页来源') : '',
         o.created.map(p => p.mid).concat(o.joined.map(j => j.mid)).join(' ')));
       const pageName = mid => { const r = state.rows.find(x => x.id === mid); return r ? r.name : (mid || '—'); };
+      /* 来源标签：apple=App 内 Apple 登录；h5=网页口令注册；苹果账号已关联 H5 时加注 */
+      const srcTagOf = o => {
+        const s = o.src;
+        if (!o.reg) return '';
+        if (!s) return '';
+        return s.source === 'apple'
+          ? '<span class="tag" style="background:#E7F0E7;color:#2C6E2C">苹果 App</span>' + (s.h5_linked ? '<span class="tag" style="background:#EDF2FA;color:#0B5AA6">已关联H5</span>' : '')
+          : '<span class="tag" style="background:#EDF2FA;color:#0B5AA6">H5</span>';
+      };
       const rows = people.map((o, idx) => {
         const when = o.createdAt ? new Date(o.createdAt).toLocaleString('zh-CN') : '';
         const createdHtml = o.created.length ? `<div class="dl"><b>创建</b>：${o.created.map(p => '「' + esc(pageName(p.mid)) + '」').join('、')}</div>` : '';
         const joinedHtml = o.joined.length ? `<div class="dl"><b>亲友认证</b>：${o.joined.map(j => '「' + esc(pageName(j.mid)) + '」' + (j.rel ? '（' + esc(j.rel) + '）' : '')).join('、')}</div>` : '';
         const detailId = 'ident_' + String(o.uid || o.name).replace(/[^a-zA-Z0-9_-]/g, '_');
         return `<div class="dircard" data-uid="${esc(o.uid || '')}" style="cursor:pointer" data-toggle="${detailId}">
-          <div><div class="dn"><span class="seq">${idx + 1}.</span>${esc(o.name)}${o.reg ? '<span class="tag">注册用户</span>' : '<span class="tag" style="background:#F0EDE6;color:#8A8577">未注册 · 亲友登记</span>'}</div>
-            <div class="dl">手机 ${esc(mf(o.phone) || '—')}${when ? ' · 注册 ' + when : ''}</div>
+          <div><div class="dn"><span class="seq">${idx + 1}.</span>${esc(o.name)}${o.reg ? '<span class="tag">注册用户</span>' : '<span class="tag" style="background:#F0EDE6;color:#8A8577">未注册 · 亲友登记</span>'}${srcTagOf(o)}</div>
+            <div class="dl">手机 ${esc(mf(o.phone) || '—')}${when ? ' · 注册 ' + when : ''}${o.reg ? ' · 来源 ' + (o.src ? (o.src.source === 'apple' ? '苹果 App' : 'H5 网页') : '—') : ''}</div>
             ${createdHtml}${joinedHtml}
             ${!o.created.length && !o.joined.length ? '<div class="dl">暂无关联纪念页</div>' : ''}
             <div class="pinfo" id="${detailId}" hidden style="margin-top:.5rem;padding:.6rem .75rem;background:#F7F5F0;border-radius:10px;font-size:.88rem">
               <div class="dl">注册状态：${o.reg ? '已注册（口令登录）' : '未注册（仅完成亲友登记，无账号）'}</div>
+              <div class="dl">来源：${o.reg ? (o.src ? (o.src.source === 'apple' ? '苹果 App（Apple 登录建档）' + (o.src.h5_linked ? ' · 已关联 H5 旧账号' : '') : 'H5 网页（口令注册）') : '—') : '无账号'}</div>
+              ${o.reg && o.src && o.src.storefront ? `<div class="dl">商店地区：${esc(o.src.storefront)}</div>` : ''}
               <div class="dl">手机：${esc(mf(o.phone) || '未留')}</div>
               ${when ? `<div class="dl">注册时间：${when}</div>` : ''}
               <div class="dl">用户 ID：${esc(o.uid || '—')}</div>
@@ -1434,17 +1445,6 @@
       $('#chanTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>注册用户</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
         rows.map(x => `<tr><td><b>${h(x.code)}</b>${x.name ? ' · ' + h(x.name) : ''}</td><td>${x.status === 'active' ? '正常' : '停用'}</td><td>${x.sub_channels || '—'}</td><td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.registered_users || 0}${x.registered_today ? ' <span style="color:var(--green)">+' + x.registered_today + '</span>' : ''}</td><td>${x.today.subs}</td><td>${x.month.subs}</td><td>${x.active_subscriptions}</td><td>${money(x.month_settlement, x.currency)}</td><td>${h(x.currency || '—')}</td></tr>`).join('') + '</tbody>';
       $('#chanStat').textContent = `更新于 ${new Date(d.updated_at).toLocaleTimeString('zh-CN')} · 结算月份 ${d.settle_month || ''}`;
-      /* Apple Analytics 按 campaign 的订阅收入（并行加载，失败不影响主表） */
-      try {
-        const cr = await fetch('/api/v1/op/campaign-revenue', { headers: { 'X-Channel-Token': t } });
-        if (cr.ok) {
-          const cj = await cr.json(), cd = (cj && cj.data) || cj;
-          const list = cd.channels || [];
-          $('#campaignStat').textContent = cd.latest_dt ? '（数据至 ' + cd.latest_dt + '）' : '（暂无数据，报表首次生成需 1-2 天）';
-          $('#campaignTable').innerHTML = '<thead><tr><th>渠道(campaign)</th><th>付费笔数</th><th>付费用户</th><th>销售额 USD</th><th>净收入 USD</th><th>数据区间</th></tr></thead><tbody>' +
-            (list.length ? list.map(x => `<tr><td><b>${h(x.campaign)}</b></td><td>${Number(x.purchases || 0).toLocaleString('zh-CN')}</td><td>${Number(x.paying_users || 0).toLocaleString('zh-CN')}</td><td>$${Number(x.sales_usd || 0).toFixed(2)}</td><td>$${Number(x.proceeds_usd || 0).toFixed(2)}</td><td>${h(x.first_dt || '')} ~ ${h(x.last_dt || '')}</td></tr>`).join('') : '<tr><td colspan="6" class="hint">暂无数据（报表首次生成需 1-2 天）</td></tr>') + '</tbody>';
-        }
-      } catch (_) { $('#campaignStat').textContent = '（加载失败）'; }
     } catch (e) { $('#chanStat').textContent = '加载失败：' + e.message; }
   }
   $('#vChan').addEventListener('click', () => switchView('chan'));
