@@ -59,6 +59,8 @@ router.post('/api/v1/settlement/lock', async (req, res) => { const t = await rea
 
 /* 运营总盘（OP_TOKEN 鉴权在 stats.overview 内部） */
 router.get('/api/v1/op/overview', (req, res) => stats.overview(req, res));
+/* Apple Analytics 按 campaign 的订阅收入（运营令牌鉴权在内部） */
+router.get('/api/v1/op/campaign-revenue', (req, res) => { req._query = new URL(req.url, 'http://x').searchParams; stats.campaignRevenue(req, res); });
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');

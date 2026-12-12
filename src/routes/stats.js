@@ -203,3 +203,36 @@ function regDistribution(ph, ids) {
   for (const r of countryRows) countries[r.k] = r.n;
   return { sources, countries };
 }
+
+/* Apple Analytics 按 campaign(ct) 的订阅收入汇总。
+   口径：按天聚合、USD 估算、T+1~2 延迟，收入来自 App Store Purchases Detailed 报表。
+   与逐笔结算 (settlement_monthly) 是两套口径，展示须标注"苹果报表估算"。 */
+export function campaignRevenue(req, res) {
+  if (!authOp(req)) return res.writeHead(403).end(JSON.stringify({ code: 403, msg: '需要运营令牌' }));
+  const from = String(req._query.get('from') || '').slice(0, 10);
+  const to = String(req._query.get('to') || '').slice(0, 10);
+  const cond = [], arg = [];
+  if (from) { cond.push('dt>=?'); arg.push(from); }
+  if (to) { cond.push('dt<=?'); arg.push(to); }
+  const where = cond.length ? ' WHERE ' + cond.join(' AND ') : '';
+  const byCampaign = db.prepare(`SELECT campaign,
+      SUM(purchases) purchases, SUM(paying_users) paying_users,
+      SUM(sales_usd) sales_usd, SUM(proceeds_usd) proceeds_usd,
+      MIN(dt) first_dt, MAX(dt) last_dt
+    FROM campaign_revenue${where}
+    GROUP BY campaign ORDER BY proceeds_usd DESC`).all(...arg);
+  const latest = db.prepare(`SELECT MAX(dt) dt FROM campaign_revenue${where}`).get(...arg).dt || null;
+  const total = byCampaign.reduce((s, r) => ({
+    purchases: s.purchases + r.purchases,
+    paying_users: s.paying_users + r.paying_users,
+    sales_usd: s.sales_usd + r.sales_usd,
+    proceeds_usd: s.proceeds_usd + r.proceeds_usd,
+  }), { purchases: 0, paying_users: 0, sales_usd: 0, proceeds_usd: 0 });
+  return ok(res, {
+    source: 'apple_analytics_reports',
+    caliber: '按天聚合 / USD 估算 / T+1~2 延迟 / 非实际到账',
+    latest_dt: latest,
+    channels: byCampaign,
+    total,
+  });
+}

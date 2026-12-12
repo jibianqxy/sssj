@@ -190,7 +190,10 @@
       <div class="chan-metrics" id="chanMonth"></div>
       <div id="chanRegDist" style="margin:.6rem 0;display:flex;gap:20px;flex-wrap:wrap"></div>
       <div style="overflow:auto;margin-top:.6rem"><table class="chan-table" id="chanTable"></table></div>
+      <div class="hint" style="margin:.9rem 0 .2rem">渠道订阅收入（Apple 报表） <span id="campaignStat" style="opacity:.7"></span></div>
+      <div style="overflow:auto"><table class="chan-table" id="campaignTable"></table></div>
       <p class="hint" style="margin-top:.8rem">实时数据以 Apple 通知为准，通常滞后数分钟至一天。结算为系统月度预估，跨币种渠道各自结算。明细为整树口径（含子渠道）。</p>
+      <p class="hint" style="margin-top:.4rem">「渠道订阅收入」来自 Apple Analytics 报表，按天聚合、USD 估算、T+1~2 延迟，非实际到账金额；仅作渠道效果参考，结算以 Apple 通知逐笔口径为准。</p>
     </div>
   </div>
 </div>
@@ -1431,6 +1434,17 @@
       $('#chanTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>注册用户</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
         rows.map(x => `<tr><td><b>${h(x.code)}</b>${x.name ? ' · ' + h(x.name) : ''}</td><td>${x.status === 'active' ? '正常' : '停用'}</td><td>${x.sub_channels || '—'}</td><td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.registered_users || 0}${x.registered_today ? ' <span style="color:var(--green)">+' + x.registered_today + '</span>' : ''}</td><td>${x.today.subs}</td><td>${x.month.subs}</td><td>${x.active_subscriptions}</td><td>${money(x.month_settlement, x.currency)}</td><td>${h(x.currency || '—')}</td></tr>`).join('') + '</tbody>';
       $('#chanStat').textContent = `更新于 ${new Date(d.updated_at).toLocaleTimeString('zh-CN')} · 结算月份 ${d.settle_month || ''}`;
+      /* Apple Analytics 按 campaign 的订阅收入（并行加载，失败不影响主表） */
+      try {
+        const cr = await fetch('/api/v1/op/campaign-revenue', { headers: { 'X-Channel-Token': t } });
+        if (cr.ok) {
+          const cj = await cr.json(), cd = (cj && cj.data) || cj;
+          const list = cd.channels || [];
+          $('#campaignStat').textContent = cd.latest_dt ? '（数据至 ' + cd.latest_dt + '）' : '（暂无数据，报表首次生成需 1-2 天）';
+          $('#campaignTable').innerHTML = '<thead><tr><th>渠道(campaign)</th><th>付费笔数</th><th>付费用户</th><th>销售额 USD</th><th>净收入 USD</th><th>数据区间</th></tr></thead><tbody>' +
+            (list.length ? list.map(x => `<tr><td><b>${h(x.campaign)}</b></td><td>${Number(x.purchases || 0).toLocaleString('zh-CN')}</td><td>${Number(x.paying_users || 0).toLocaleString('zh-CN')}</td><td>$${Number(x.sales_usd || 0).toFixed(2)}</td><td>$${Number(x.proceeds_usd || 0).toFixed(2)}</td><td>${h(x.first_dt || '')} ~ ${h(x.last_dt || '')}</td></tr>`).join('') : '<tr><td colspan="6" class="hint">暂无数据（报表首次生成需 1-2 天）</td></tr>') + '</tbody>';
+        }
+      } catch (_) { $('#campaignStat').textContent = '（加载失败）'; }
     } catch (e) { $('#chanStat').textContent = '加载失败：' + e.message; }
   }
   $('#vChan').addEventListener('click', () => switchView('chan'));

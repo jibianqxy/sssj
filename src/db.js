@@ -174,6 +174,23 @@ export function initSchema() {
   );
   CREATE INDEX IF NOT EXISTS idx_fin_period ON financial_revenue(settle_period);
 
+  -- Apple Analytics 报表：按 campaign(ct) 聚合的订阅收入（sync-analytics.py 每日拉取，按天粒度）
+  -- 口径：按天聚合、USD 估算、T+1~2 延迟；幂等 UPSERT，重复同步不重复计数。
+  CREATE TABLE IF NOT EXISTS campaign_revenue (
+    dt           TEXT NOT NULL,
+    campaign     TEXT NOT NULL,
+    territory    TEXT NOT NULL DEFAULT '',
+    product      TEXT NOT NULL DEFAULT '',
+    purchases    REAL NOT NULL DEFAULT 0,
+    paying_users REAL NOT NULL DEFAULT 0,
+    sales_usd    REAL NOT NULL DEFAULT 0,
+    proceeds_usd REAL NOT NULL DEFAULT 0,
+    source_type  TEXT NOT NULL DEFAULT '',
+    updated_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (dt, campaign, territory, product)
+  );
+  CREATE INDEX IF NOT EXISTS idx_campaign_revenue_campaign ON campaign_revenue(campaign, dt);
+
   -- 实时小时聚合
   CREATE TABLE IF NOT EXISTS metric_hourly (
     dt         TEXT NOT NULL,

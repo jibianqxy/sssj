@@ -146,3 +146,15 @@ curl http://localhost:3000/health
 3. 退款损失 100% 我方承担，比例须预留退款率（建议 20%–25%）。
 4. 解绑即清零归因，渠道只关心拉新；如需留存约束只能加续订奖金。
 5. 12 期封顶后不再分佣，需提前准备渠道话术。
+
+## 八、Apple Analytics 渠道订阅收入（2026-12-12 新增）
+
+不动 App，直接拉苹果后台按 campaign(ct) 的订阅收入。用户决策：只看订阅付费结果，渠道代码就是 ct（如 hongkong）。
+
+- **接口**：`POST /v1/analyticsReportRequests`（ONGOING）→ `App Store Purchases Detailed` 报表（含 `Campaign` 列，2024-11-19 起）→ instances → segments → gz TSV。
+- **同步脚本**：`scripts/sync-analytics.py`，服务器 `/opt/yg-auth/sync-analytics.py`，每天 6:00 cron 拉取，写入 `campaign_revenue` 表（按 dt+campaign+territory+product 幂等 UPSERT）。
+- **凭证**：`/opt/yg-auth/AuthKey_MZG5PXT5GS.p8`，Issuer `2707fadd-de0d-43f6-9db3-dbb2fff840e9`，Key ID `MZG5PXT5GS`，App `6839434890`。
+- **运营接口**：`GET /api/v1/op/campaign-revenue?from=&to=`（运营令牌鉴权），admin「渠道数据」tab 有展示卡片。
+- **口径**：按天聚合、USD 估算、T+1~2 延迟、无逐笔交易号、<5 用户隐藏；**仅作渠道效果参考，结算仍以 Apple 通知逐笔口径为准**。
+- **首次生成**：新 report request 的 instances 需 1-2 天才出现，期间脚本正常退出、不报错；Report ID 缓存在 `/opt/yg-auth/.asc_report_request_id`。
+- **与逐笔归属的关系**：两套口径并存。逐笔分账仍走 `appAccountToken`（App 购买时传）；本报告是零成本的渠道收入观测，不替代逐笔结算。
