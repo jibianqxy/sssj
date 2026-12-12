@@ -44,6 +44,12 @@ export function stats(req, res) {
 
   const active = db.prepare(`SELECT COUNT(*) n FROM subscription_binding
     WHERE channel_id IN (${ph}) AND status='active' AND paid_start IS NOT NULL`).get(...ids).n;
+  // 注册用户数（app_account_token 首启写入 user_account），按渠道树统计
+  const regToday = db.prepare(`SELECT COUNT(*) n FROM user_account
+    WHERE channel_id IN (${ph}) AND substr(created_at,1,10)>=?`).get(...ids, today).n;
+  const regMonth = db.prepare(`SELECT COUNT(*) n FROM user_account
+    WHERE channel_id IN (${ph}) AND substr(created_at,1,10)>=?`).get(...ids, monthStart).n;
+  const regTotal = db.prepare(`SELECT COUNT(*) n FROM user_account WHERE channel_id IN (${ph})`).get(...ids).n;
 
   // 小时序列：整树按小时合并
   const byHour = new Map();
@@ -62,7 +68,10 @@ export function stats(req, res) {
     const bt = db.prepare(`SELECT * FROM metric_hourly WHERE channel_id IN (${ph1}) AND dt=?`).all(...id, today);
     const bm = db.prepare(`SELECT * FROM metric_hourly WHERE channel_id IN (${ph1}) AND dt>=? AND dt<=?`).all(...id, monthStart, today);
     const ba = db.prepare(`SELECT COUNT(*) n FROM subscription_binding WHERE channel_id IN (${ph1}) AND status='active' AND paid_start IS NOT NULL`).get(...id).n;
-    return { code: t.code, name: t.name, is_self: t.code === ch, status: t.status, today: sum(bt), month: sum(bm), active_subscriptions: ba };
+    const dReg = db.prepare(`SELECT COUNT(*) n FROM user_account WHERE channel_id IN (${ph1})`).get(...id).n;
+    return { code: t.code, name: t.name, is_self: t.code === ch, status: t.status,
+      today: sum(bt), month: sum(bm), active_subscriptions: ba,
+      registered_users: dReg };
   });
 
   return ok(res, {
@@ -70,6 +79,7 @@ export function stats(req, res) {
     today: sum(todayRows),
     month: sum(monthRows),
     active_subscriptions: active,
+    registered_users: { today: regToday, month: regMonth, total: regTotal },
     sub_channels: ids.length - 1,
     breakdown,
     series,
@@ -152,10 +162,14 @@ export function overview(req, res) {
       WHERE channel_id IN (${ph}) AND status='active' AND paid_start IS NOT NULL`).get(...ids).n;
     const settle = db.prepare(`SELECT COALESCE(SUM(amount),0) s FROM settlement_monthly
       WHERE settle_month=? AND channel_id IN (${ph})`).get(settleMonth, ...ids).s;
+    const reg = db.prepare(`SELECT COUNT(*) n FROM user_account WHERE channel_id IN (${ph})`).get(...ids).n;
+    const regToday = db.prepare(`SELECT COUNT(*) n FROM user_account
+      WHERE channel_id IN (${ph}) AND substr(created_at,1,10)>=?`).get(...ids, today).n;
     channels.push({
       code: p.code, name: p.name, status: p.status, currency: p.currency,
       sub_channels: subCounts[p.code] || 0,
       today: td, month: mo, active_subscriptions: act,
+      registered_users: reg, registered_today: regToday,
       month_settlement: settle,
     });
     grandActive += act;
@@ -163,9 +177,12 @@ export function overview(req, res) {
   // 全盘今日/本月：直接对全表汇总（含停用渠道），与明细各自独立计算
   const gToday = sum(db.prepare(`SELECT * FROM metric_hourly WHERE dt=?`).all(today));
   const gMonth = sum(db.prepare(`SELECT * FROM metric_hourly WHERE dt>=? AND dt<=?`).all(monthStart, today));
+  const gReg = db.prepare(`SELECT COUNT(*) n FROM user_account`).get().n;
+  const gRegToday = db.prepare(`SELECT COUNT(*) n FROM user_account WHERE substr(created_at,1,10)>=?`).get(today).n;
 
   return ok(res, {
     today: gToday, month: gMonth, active_subscriptions: grandActive,
+    registered_users: gReg, registered_today: gRegToday,
     channels, settle_month: settleMonth,
     updated_at: new Date().toISOString(),
   });

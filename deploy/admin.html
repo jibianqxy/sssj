@@ -1412,15 +1412,16 @@
       $('#chanToday').innerHTML =
         card('点击', d.today.clicks, '今日 · 全渠道') + card('下载', d.today.installs, '今日') +
         card('试用', d.today.trials, '今日') + card('订阅', d.today.subs, '今日') +
-        card('取消', d.today.cancels, '今日净额') + card('有效订阅', d.active_subscriptions, '全渠道存量');
+        card('取消', d.today.cancels, '今日净额') + card('有效订阅', d.active_subscriptions, '全渠道存量') +
+        card('App 注册用户', d.registered_users, '累计去重 · 今日 +' + (d.registered_today || 0));
       $('#chanMonth').innerHTML =
         card('点击', d.month.clicks, '本月') + card('下载', d.month.installs, '本月') +
         card('试用', d.month.trials, '本月') + card('订阅', d.month.subs, '本月') +
         card('取消', d.month.cancels, '本月净额');
       const money = (v, cur) => (cur === 'USD' ? '$' : '¥') + (Number(v || 0) / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
       const rows = (d.channels || []).slice().sort((a, b) => b.active_subscriptions - a.active_subscriptions || b.month.subs - a.month.subs || a.code.localeCompare(b.code));
-      $('#chanTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
-        rows.map(x => `<tr><td><b>${h(x.code)}</b>${x.name ? ' · ' + h(x.name) : ''}</td><td>${x.status === 'active' ? '正常' : '停用'}</td><td>${x.sub_channels || '—'}</td><td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.today.subs}</td><td>${x.month.subs}</td><td>${x.active_subscriptions}</td><td>${money(x.month_settlement, x.currency)}</td><td>${h(x.currency || '—')}</td></tr>`).join('') + '</tbody>';
+      $('#chanTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>注册用户</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
+        rows.map(x => `<tr><td><b>${h(x.code)}</b>${x.name ? ' · ' + h(x.name) : ''}</td><td>${x.status === 'active' ? '正常' : '停用'}</td><td>${x.sub_channels || '—'}</td><td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.registered_users || 0}${x.registered_today ? ' <span style="color:var(--green)">+' + x.registered_today + '</span>' : ''}</td><td>${x.today.subs}</td><td>${x.month.subs}</td><td>${x.active_subscriptions}</td><td>${money(x.month_settlement, x.currency)}</td><td>${h(x.currency || '—')}</td></tr>`).join('') + '</tbody>';
       $('#chanStat').textContent = `更新于 ${new Date(d.updated_at).toLocaleTimeString('zh-CN')} · 结算月份 ${d.settle_month || ''}`;
     } catch (e) { $('#chanStat').textContent = '加载失败：' + e.message; }
   }

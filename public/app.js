@@ -111,7 +111,8 @@ async function loadOverview() {
     $('#ovMetrics').innerHTML =
       card('点击链接用户数', d.today.clicks, '今日 · 全渠道') + card('下载数（首启设备）', d.today.installs, '今日') +
       card('免费试用数', d.today.trials, '今日') + card('订阅数', d.today.subs, '今日') +
-      card('取消订阅数', d.today.cancels, '今日（净额）') + card('当前有效订阅', d.active_subscriptions, '全渠道存量 · 扣款成功归属');
+      card('取消订阅数', d.today.cancels, '今日（净额）') + card('当前有效订阅', d.active_subscriptions, '全渠道存量 · 扣款成功归属') +
+      card('App 注册用户', d.registered_users, '累计去重 · 今日新增 ' + (d.registered_today || 0));
     $('#ovMonthMetrics').innerHTML =
       card('点击', d.month.clicks) + card('下载', d.month.installs) + card('试用', d.month.trials) +
       card('订阅', d.month.subs) + card('取消', d.month.cancels, '本月净额');
@@ -119,12 +120,12 @@ async function loadOverview() {
     const rows = (d.channels || []).slice().sort((a, b) =>
       b.active_subscriptions - a.active_subscriptions || b.month.subs - a.month.subs || a.code.localeCompare(b.code));
     const money = (v, cur) => (cur === 'USD' ? '$' : '¥') + (Number(v || 0) / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
-    $('#ovTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
+    $('#ovTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>注册用户</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
       rows.map(x => `<tr>
         <td><b>${esc(x.code)}</b>${x.name ? '<br><span class="hint">' + esc(x.name) + '</span>' : ''}</td>
         <td>${x.status === 'active' ? '<span class="tag green">正常</span>' : '<span class="tag">停用</span>'}</td>
         <td>${x.sub_channels || '—'}</td>
-        <td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.today.subs}</td>
+        <td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.registered_users || 0}${x.registered_today ? ' <span class="hint">+' + x.registered_today + '</span>' : ''}</td><td>${x.today.subs}</td>
         <td>${x.month.subs}</td><td>${x.active_subscriptions}</td>
         <td>${money(x.month_settlement, x.currency)}</td><td>${esc(x.currency || '—')}</td>
       </tr>`).join('') + '</tbody>';
@@ -138,16 +139,18 @@ async function loadDashboard() {
     const card = (lab, val, foot) => `<div class="metric"><div class="lab">${lab}</div><div class="val">${fmt(val)}</div><div class="foot">${foot || ''}</div></div>`;
     $('#metrics').innerHTML =
       card('点击链接用户数', d.today.clicks, '今日') + card('下载数（首启设备）', d.today.installs, '今日') +
-      card('免费试用数', d.today.trials, '今日') + card('订阅数', d.today.subs, '今日') + card('取消订阅数', d.today.cancels, '今日（净额）');
+      card('免费试用数', d.today.trials, '今日') + card('订阅数', d.today.subs, '今日') + card('取消订阅数', d.today.cancels, '今日（净额）') +
+      card('App 注册用户', d.registered_users.total, '累计去重 · 今日 +' + d.registered_users.today);
     $('#monthMetrics').innerHTML =
       card('点击', d.month.clicks) + card('下载', d.month.installs) + card('试用', d.month.trials) +
-      card('订阅', d.month.subs) + card('当前有效订阅', d.active_subscriptions, '扣款成功归属 · 退订无归属');
+      card('订阅', d.month.subs) + card('当前有效订阅', d.active_subscriptions, '扣款成功归属 · 退订无归属') +
+      card('本月注册用户', d.registered_users.month, '去重人数');
     $('#updTime').textContent = new Date(d.updated_at).toLocaleTimeString('zh-CN');
     const bd = d.breakdown || [];
     $('#subBreakdownCard').classList.toggle('hidden', bd.length <= 1);
     if (bd.length > 1) {
-      $('#subBreakdown').innerHTML = '<thead><tr><th>渠道</th><th>今日点击</th><th>今日下载</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>状态</th></tr></thead><tbody>' +
-        bd.map(x => `<tr><td>${x.is_self ? '<b>' + esc(x.code) + '（本渠道）</b>' : esc(x.code)}</td><td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.today.subs}</td><td>${x.month.subs}</td><td>${x.active_subscriptions}</td><td>${x.status === 'active' ? '正常' : '已停用'}</td></tr>`).join('') + '</tbody>';
+      $('#subBreakdown').innerHTML = '<thead><tr><th>渠道</th><th>今日点击</th><th>今日下载</th><th>注册用户</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>状态</th></tr></thead><tbody>' +
+        bd.map(x => `<tr><td>${x.is_self ? '<b>' + esc(x.code) + '（本渠道）</b>' : esc(x.code)}</td><td>${x.today.clicks}</td><td>${x.today.installs}</td><td>${x.registered_users || 0}</td><td>${x.today.subs}</td><td>${x.month.subs}</td><td>${x.active_subscriptions}</td><td>${x.status === 'active' ? '正常' : '已停用'}</td></tr>`).join('') + '</tbody>';
     }
     drawChart(d.series);
   } catch (e) { logoutOnError(e); }
