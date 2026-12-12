@@ -1185,11 +1185,35 @@
     const buildPeople = () => {
       const people = [];
       const byUid = {}, byName = {};
+      /* 苹果账号与其服务端关联的 H5 旧账号 = 同一个人，合并为一张卡片：
+         pass1 先为苹果账号建卡并登记 alias 映射；pass2 其余账号若被 alias 指向，
+         则把手机/微信/最早注册时间并入苹果卡，uid 仍映射到合并卡（纪念页/亲友随归并）。 */
+      const aliasOf = {};   /* H5 旧 uid -> 苹果账号的 person 对象 */
       state.idents.forEach(u => {
+        const s = state.idSrc[u.uid];
+        if (!s || s.source !== 'apple') return;
         const o = { uid: u.uid, name: u.name || '未命名', phone: u.phone || '', wx: u.wx || '',
-          src: state.idSrc[u.uid] || null,
-          createdAt: Number(u.created_at) || 0, reg: true, createdMids: {}, joined: [], idRows: 1 };
-        people.push(o); byUid[o.uid] = o; byName[o.name] = o;
+          src: s, createdAt: Number(u.created_at) || 0, reg: true, createdMids: {}, joined: [], idRows: 1 };
+        people.push(o); byUid[o.uid] = o;
+        (s.aliases || []).forEach(a => { a = String(a || '').trim(); if (a && a !== o.uid) aliasOf[a] = o; });
+      });
+      state.idents.forEach(u => {
+        if (byUid[u.uid]) return;   /* 已作为苹果卡建立 */
+        const tgt = aliasOf[u.uid];
+        if (tgt) {
+          if (!tgt.phone && u.phone) tgt.phone = u.phone;
+          if (!tgt.wx && u.wx) tgt.wx = u.wx;
+          const t0 = Number(u.created_at) || 0;
+          if (t0 && (!tgt.createdAt || t0 < tgt.createdAt)) tgt.createdAt = t0;
+          tgt.linked = tgt.linked || [];
+          tgt.linked.push({ name: u.name || 'H5 账号', phone: u.phone || '', uid: u.uid });
+          byUid[u.uid] = tgt; byName[u.name || ''] = tgt;
+        } else {
+          const o = { uid: u.uid, name: u.name || '未命名', phone: u.phone || '', wx: u.wx || '',
+            src: state.idSrc[u.uid] || null,
+            createdAt: Number(u.created_at) || 0, reg: true, createdMids: {}, joined: [], idRows: 1 };
+          people.push(o); byUid[o.uid] = o; byName[o.name] = o;
+        }
       });
       /* 同一个人可能在同一页留下两条登记（登录身份 id_… 与口令身份 ps_… 各一条），
          展示时按 mid 归并；优先保留已认证、关系更具体（非默认「亲友」）的那条。 */
@@ -1272,6 +1296,7 @@
             <div class="pinfo" id="${detailId}" hidden style="margin-top:.5rem;padding:.6rem .75rem;background:#F7F5F0;border-radius:10px;font-size:.88rem">
               <div class="dl">注册状态：${o.reg ? '已注册（口令登录）' : '未注册（仅完成亲友登记，无账号）'}</div>
               <div class="dl">来源：${o.reg ? (o.src ? (o.src.source === 'apple' ? '苹果 App（Apple 登录建档）' + (o.src.h5_linked ? ' · 已关联 H5 旧账号' : '') : 'H5 网页（口令注册）') : '—') : '无账号'}</div>
+              ${o.linked && o.linked.length ? `<div class="dl">关联账号：${o.linked.map(x => esc(x.name || 'H5 账号') + (x.phone ? '（' + esc(mf(x.phone)) + '）' : '')).join('、')}</div>` : ''}
               ${o.reg && o.src && o.src.source === 'apple' ? `<div class="dl">国家/商店地区：${esc(o.src.storefront || '—')}（来自 Apple 交易，订阅成功后自动写入）</div>` : ''}
               <div class="dl">手机：${esc(mf(o.phone) || '未留')}</div>
               ${when ? `<div class="dl">注册时间：${when}</div>` : ''}
