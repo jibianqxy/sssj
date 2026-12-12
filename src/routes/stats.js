@@ -50,6 +50,7 @@ export function stats(req, res) {
   const regMonth = db.prepare(`SELECT COUNT(*) n FROM user_account
     WHERE channel_id IN (${ph}) AND substr(created_at,1,10)>=?`).get(...ids, monthStart).n;
   const regTotal = db.prepare(`SELECT COUNT(*) n FROM user_account WHERE channel_id IN (${ph})`).get(...ids).n;
+  const regDist = regDistribution(ph, ids); // 来源/国家分布（按渠道树）
 
   // 小时序列：整树按小时合并
   const byHour = new Map();
@@ -80,6 +81,7 @@ export function stats(req, res) {
     month: sum(monthRows),
     active_subscriptions: active,
     registered_users: { today: regToday, month: regMonth, total: regTotal },
+    reg_sources: regDist.sources, reg_countries: regDist.countries,
     sub_channels: ids.length - 1,
     breakdown,
     series,
@@ -179,11 +181,25 @@ export function overview(req, res) {
   const gMonth = sum(db.prepare(`SELECT * FROM metric_hourly WHERE dt>=? AND dt<=?`).all(monthStart, today));
   const gReg = db.prepare(`SELECT COUNT(*) n FROM user_account`).get().n;
   const gRegToday = db.prepare(`SELECT COUNT(*) n FROM user_account WHERE substr(created_at,1,10)>=?`).get(today).n;
+  const gDist = regDistribution('', []); // 全盘分布
 
   return ok(res, {
     today: gToday, month: gMonth, active_subscriptions: grandActive,
     registered_users: gReg, registered_today: gRegToday,
+    reg_sources: gDist.sources, reg_countries: gDist.countries,
     channels, settle_month: settleMonth,
     updated_at: new Date().toISOString(),
   });
+}
+
+/* 注册用户来源/国家分布。ph/ids 为空表示全表。 */
+function regDistribution(ph, ids) {
+  const where = ph ? ` WHERE channel_id IN (${ph})` : '';
+  const arg = ph ? ids : [];
+  const sourceRows = db.prepare(`SELECT COALESCE(NULLIF(source,''),'apple') k, COUNT(*) n FROM user_account${where} GROUP BY k ORDER BY n DESC`).all(...arg);
+  const countryRows = db.prepare(`SELECT COALESCE(NULLIF(country,''),'未知') k, COUNT(*) n FROM user_account${where} GROUP BY k ORDER BY n DESC`).all(...arg);
+  const sources = {}, countries = {};
+  for (const r of sourceRows) sources[r.k] = r.n;
+  for (const r of countryRows) countries[r.k] = r.n;
+  return { sources, countries };
 }

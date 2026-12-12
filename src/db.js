@@ -63,7 +63,7 @@ export function initSchema() {
   );
   CREATE INDEX IF NOT EXISTS idx_install_ch_time ON install_log(channel_id, first_open_at);
 
-  -- 用户与首装渠道
+  -- 用户与首装渠道（以 app_account_token 为键的 Apple 用户；H5 用户不单独建行）
   CREATE TABLE IF NOT EXISTS user_account (
     user_id            INTEGER PRIMARY KEY AUTOINCREMENT,
     app_account_token  TEXT NOT NULL UNIQUE,
@@ -71,6 +71,9 @@ export function initSchema() {
     bound_at           TEXT,
     device_id          TEXT,
     product_id         TEXT,                   -- 审核修正：保留产品维度
+    source             TEXT NOT NULL DEFAULT 'apple', -- 用户来源：apple / h5
+    country            TEXT,                   -- 国家/地区（apple 用户由 install 上报带入）
+    h5_ref             TEXT,                   -- 绑定的 H5 身份标识（apple 用户补充关联）
     created_at         TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS idx_user_ch ON user_account(channel_id);
@@ -210,6 +213,17 @@ export function initSchema() {
 function migrate() {
   if (!db.prepare("SELECT 1 FROM pragma_table_info('channel_account') WHERE name='parent_code'").get()) {
     db.exec("ALTER TABLE channel_account ADD COLUMN parent_code TEXT");
+  }
+  // 注册用户来源/国家/H5关联（幂等加列，已有生产库直接升级）
+  const cols = [
+    ['user_account', 'source', "TEXT NOT NULL DEFAULT 'apple'"],
+    ['user_account', 'country', 'TEXT'],
+    ['user_account', 'h5_ref', 'TEXT'],
+  ];
+  for (const [table, col, decl] of cols) {
+    if (!db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name='${col}'`).get()) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${decl}`);
+    }
   }
 }
 

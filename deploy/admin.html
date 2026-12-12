@@ -188,6 +188,7 @@
       <div class="chan-metrics" id="chanToday"></div>
       <div class="hint" style="margin:.2rem 0 .2rem">本月累计（全渠道）</div>
       <div class="chan-metrics" id="chanMonth"></div>
+      <div id="chanRegDist" style="margin:.6rem 0;display:flex;gap:20px;flex-wrap:wrap"></div>
       <div style="overflow:auto;margin-top:.6rem"><table class="chan-table" id="chanTable"></table></div>
       <p class="hint" style="margin-top:.8rem">实时数据以 Apple 通知为准，通常滞后数分钟至一天。结算为系统月度预估，跨币种渠道各自结算。明细为整树口径（含子渠道）。</p>
     </div>
@@ -1418,6 +1419,13 @@
         card('点击', d.month.clicks, '本月') + card('下载', d.month.installs, '本月') +
         card('试用', d.month.trials, '本月') + card('订阅', d.month.subs, '本月') +
         card('取消', d.month.cancels, '本月净额');
+      /* 注册用户构成：来源(apple/h5) + 国家，写入后不清除 */
+      const grpH = (title, obj) => {
+        const rows = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
+        return `<div style="min-width:180px"><div style="font-size:12px;font-weight:700;color:var(--brand);margin-bottom:6px">${title}</div>` +
+          (rows.length ? rows.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:14px;font-size:12px;color:var(--ink2);padding:3px 0;border-bottom:1px dashed var(--line)"><span>${h(k)}</span><b>${Number(v).toLocaleString('zh-CN')}</b></div>`).join('') : '<div class="hint">暂无数据</div>') + '</div>';
+      };
+      $('#chanRegDist').innerHTML = grpH('注册来源', d.reg_sources) + grpH('国家/地区', d.reg_countries);
       const money = (v, cur) => (cur === 'USD' ? '$' : '¥') + (Number(v || 0) / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
       const rows = (d.channels || []).slice().sort((a, b) => b.active_subscriptions - a.active_subscriptions || b.month.subs - a.month.subs || a.code.localeCompare(b.code));
       $('#chanTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>注册用户</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +

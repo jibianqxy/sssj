@@ -18,6 +18,17 @@ async function api(path, opts = {}) {
   return j.data ?? j;
 }
 const fmt = n => Number(n || 0).toLocaleString('zh-CN');
+/* 注册用户构成（来源/国家）渲染，渠道看板与运营总览共用 */
+function renderRegDist(sel, d) {
+  const el = $(sel); if (!el) return;
+  const grp = (title, obj) => {
+    const rows = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
+    if (!rows.length) return `<div class="grp"><div class="grp-title">${title}</div><div class="empty">暂无数据</div></div>`;
+    return `<div class="grp"><div class="grp-title">${title}</div>` +
+      rows.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${fmt(v)}</b></div>`).join('') + '</div>';
+  };
+  el.innerHTML = grp('按来源', d.reg_sources) + grp('按国家/地区', d.reg_countries);
+}
 
 /* 登录 */
 $('#loginBtn').onclick = doLogin;
@@ -117,6 +128,7 @@ async function loadOverview() {
       card('点击', d.month.clicks) + card('下载', d.month.installs) + card('试用', d.month.trials) +
       card('订阅', d.month.subs) + card('取消', d.month.cancels, '本月净额');
     $('#ovTime').textContent = new Date(d.updated_at).toLocaleTimeString('zh-CN');
+    renderRegDist('#ovRegDist', d);
     const rows = (d.channels || []).slice().sort((a, b) =>
       b.active_subscriptions - a.active_subscriptions || b.month.subs - a.month.subs || a.code.localeCompare(b.code));
     const money = (v, cur) => (cur === 'USD' ? '$' : '¥') + (Number(v || 0) / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
@@ -146,6 +158,7 @@ async function loadDashboard() {
       card('订阅', d.month.subs) + card('当前有效订阅', d.active_subscriptions, '扣款成功归属 · 退订无归属') +
       card('本月注册用户', d.registered_users.month, '去重人数');
     $('#updTime').textContent = new Date(d.updated_at).toLocaleTimeString('zh-CN');
+    renderRegDist('#regDist', d);
     const bd = d.breakdown || [];
     $('#subBreakdownCard').classList.toggle('hidden', bd.length <= 1);
     if (bd.length > 1) {

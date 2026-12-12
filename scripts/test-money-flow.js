@@ -6,7 +6,7 @@ import { db, initSchema } from '../src/db.js';
 import { newSalt, hashPassword } from '../src/config.js';
 import { hmacSha256 } from '../src/config.js';
 import { processNotification } from '../src/routes/apple.js';
-import { installReport, registerUser } from '../src/routes/collect.js';
+import { installReport, registerUser, registerH5, enrichUser } from '../src/routes/collect.js';
 
 initSchema();
 // 隔离：清空所有业务表，只留干净的渠道账号用于测试
@@ -112,6 +112,51 @@ console.log('=== 6. 时序兜底：Apple 通知先于注册到达，注册补归
   check('占位用户归属补齐', u?.channel_id === 'hongkong', u);
   check('占位订阅绑定归属补齐（否则结算漏算）', bind?.channel_id === 'hongkong', bind);
   check('聚合计数重算后归入渠道', (agg?.subs || 0) >= 1, agg);
+}
+
+console.log('=== 7. 双来源：apple / h5，apple 可关联 h5，均带国家，写入后不清除 ===');
+{
+  db.exec(`DELETE FROM sub_event; DELETE FROM subscription_binding; DELETE FROM metric_hourly;
+    DELETE FROM user_account; DELETE FROM install_log;`);
+  // apple 用户：安装带国家 HK → 注册带国家 US（应以首次安装 HK 为准，不被覆盖）
+  const ts1 = Date.now();
+  const dApple = 'DEV-SRC-1', aatApple = 'AAT-SRC-1';
+  const s1 = hmacSha256(SECRET, `${dApple}|hongkong|${ts1}`);
+  installReport({ _body: JSON.stringify({ device_id: dApple, channel: 'hongkong', country: 'HK', ts: ts1, sign: s1 }) }, mockRes());
+  const ts2 = Date.now();
+  const s2 = hmacSha256(SECRET, `${aatApple}|${dApple}|hongkong|${ts2}`);
+  registerUser({ _body: JSON.stringify({ app_account_token: aatApple, device_id: dApple, channel: 'hongkong', country: 'US', ts: ts2, sign: s2 }) }, mockRes());
+  const apple = db.prepare('SELECT source,country FROM user_account WHERE app_account_token=?').get(aatApple);
+  check('apple 用户来源=apple', apple?.source === 'apple', apple);
+  check('apple 用户国家取首次安装HK(不被注册US覆盖)', apple?.country === 'HK', apple);
+  // apple 关联 h5：enrich 只写 h5_ref，不改 source
+  const ts3 = Date.now();
+  const s3 = hmacSha256(SECRET, `${aatApple}|${dApple}|${ts3}`);
+  const er = mockRes();
+  enrichUser({ _body: JSON.stringify({ app_account_token: aatApple, device_id: dApple, h5_ref: 'h5-user-88', country: 'JP', ts: ts3, sign: s3 }) }, er);
+  const apple2 = db.prepare('SELECT source,country,h5_ref FROM user_account WHERE app_account_token=?').get(aatApple);
+  check('apple 关联 h5 后 source 仍是 apple', apple2?.source === 'apple', apple2);
+  check('apple 关联 h5_ref 写入', apple2?.h5_ref === 'h5-user-88', apple2);
+  check('不清除：已有国家HK不被enrich的JP覆盖', apple2?.country === 'HK', apple2);
+  // 再次 enrich 传不同 h5_ref，不应覆盖已有 h5_ref
+  const ts4 = Date.now();
+  const s4 = hmacSha256(SECRET, `${aatApple}|${dApple}|${ts4}`);
+  enrichUser({ _body: JSON.stringify({ app_account_token: aatApple, device_id: dApple, h5_ref: 'h5-user-99', ts: ts4, sign: s4 }) }, mockRes());
+  const apple3 = db.prepare('SELECT h5_ref FROM user_account WHERE app_account_token=?').get(aatApple);
+  check('不清除：h5_ref 写入后不被覆盖', apple3?.h5_ref === 'h5-user-88', apple3);
+  // h5 用户独立注册
+  const ts5 = Date.now(), uid = 'USER-H5-001';
+  const s5 = hmacSha256(SECRET, `${uid}|hongkong|${ts5}`);
+  const hr = mockRes();
+  registerH5({ _body: JSON.stringify({ h5_user_id: uid, channel: 'hongkong', country: 'CN', ts: ts5, sign: s5 }) }, hr);
+  const h5 = db.prepare('SELECT app_account_token,source,country,h5_ref FROM user_account WHERE app_account_token=?').get('h5:' + uid);
+  check('h5 用户来源=h5', h5?.source === 'h5', h5);
+  check('h5 用户带国家CN', h5?.country === 'CN', h5);
+  check('h5 键有 h5: 前缀（不撞Apple UUID）', h5?.app_account_token === 'h5:' + uid, h5);
+  // 分布统计
+  const srcRows = db.prepare("SELECT COALESCE(NULLIF(source,''),'apple') k,COUNT(*) n FROM user_account GROUP BY k").all();
+  const dist = Object.fromEntries(srcRows.map(r => [r.k, r.n]));
+  check('来源分布同时含 apple 和 h5', dist.apple === 1 && dist.h5 === 1, dist);
 }
 
 const failed = cases.filter(c => !c.pass);

@@ -121,22 +121,40 @@ export function registerUser(req, res) {
     return fail(res, 403, '签名无效');
   }
   // 归属：优先 install_log 首装渠道（权威），否则用请求上报的 channel（须为有效渠道）
-  const inst = db.prepare('SELECT channel_id FROM install_log WHERE device_id=?').get(device);
+  const inst = db.prepare('SELECT channel_id,country FROM install_log WHERE device_id=?').get(device);
   let ch = inst && inst.channel_id ? inst.channel_id : null;
   if (!ch && channel && db.prepare('SELECT code FROM channel_account WHERE code=?').get(channel)) ch = channel;
+  // 来源固定 apple（此接口以 app_account_token 为键）；h5 用户走 /user/register-h5。
+  // 国家按"首次写入为准、不清除"：已有记录的国家 > 安装记录 > 本次上报。
+  // apple 用户可用 h5_ref 关联一个 H5 身份。
+  const source = 'apple';
+  const existing = db.prepare('SELECT country FROM user_account WHERE app_account_token=?').get(aat);
+  const country = (existing && existing.country) || (inst && inst.country) || String(b.country || '').trim() || '';
+  const h5ref = String(b.h5_ref || '').trim();
   const now = new Date().toISOString();
-  const r = db.prepare(`INSERT OR IGNORE INTO user_account(app_account_token,channel_id,bound_at,device_id,product_id)
-    VALUES(?,?,?,?,?)`).run(aat, ch, ch ? now : null, device, b.product_id || null);
+  const r = db.prepare(`INSERT OR IGNORE INTO user_account
+    (app_account_token,channel_id,bound_at,device_id,product_id,source,country,h5_ref)
+    VALUES(?,?,?,?,?,?,?,?)`).run(aat, ch, ch ? now : null, device, b.product_id || null, source, country, h5ref);
+  // 填空（不清除）：无论新旧记录，只补空字段，已有非空值一律保留，不被后续注册/通知覆盖。
+  const cur = db.prepare('SELECT channel_id,bound_at FROM user_account WHERE app_account_token=?').get(aat);
+  const wasUnbound = !cur.channel_id; // 记录 UPDATE 前的归属状态，供下方时序兜底判断
+  const fillBoundAt = (!cur.bound_at && ch) ? now : cur.bound_at;
+  db.prepare(`UPDATE user_account SET
+      channel_id=COALESCE(channel_id,?),
+      bound_at=?,
+      device_id=COALESCE(NULLIF(device_id,''),?),
+      product_id=COALESCE(NULLIF(product_id,''),?),
+      country=COALESCE(NULLIF(country,''),?),
+      h5_ref=COALESCE(NULLIF(h5_ref,''),?)
+    WHERE app_account_token=?`)
+    .run(ch, fillBoundAt, device, b.product_id || null, country, h5ref, aat);
   // 时序兜底：Apple 通知可能先于注册到达并建了 channel_id=NULL 的占位用户/绑定，
   // 此处一并补齐归属，并重建受影响小时的聚合，避免这笔订阅因无归属而漏算钱。
-  if (ch && r.changes === 0) {
+  if (ch && wasUnbound) {
     const uid = db.prepare('SELECT user_id FROM user_account WHERE app_account_token=?').get(aat)?.user_id;
-    const up = db.prepare(`UPDATE user_account SET channel_id=?, bound_at=?, device_id=COALESCE(device_id,?)
-      WHERE app_account_token=? AND channel_id IS NULL`).run(ch, now, device, aat);
-    if (up.changes > 0 && uid) {
+    if (uid) {
       const otxs = db.prepare('SELECT original_transaction_id FROM subscription_binding WHERE user_id=? AND channel_id IS NULL').all(uid);
       db.prepare('UPDATE subscription_binding SET channel_id=? WHERE user_id=? AND channel_id IS NULL').run(ch, uid);
-      // 补写事件归属并重算相关小时桶，让 subs/trials/cancels 也归到该渠道
       for (const o of otxs) {
         db.prepare('UPDATE sub_event SET channel_id=? WHERE original_transaction_id=? AND channel_id IS NULL').run(ch, o.original_transaction_id);
         const evs = db.prepare('SELECT DISTINCT substr(event_ts,1,10) dt, CAST(substr(event_ts,12,2) AS INTEGER) hr FROM sub_event WHERE original_transaction_id=?').all(o.original_transaction_id);
@@ -145,4 +163,66 @@ export function registerUser(req, res) {
     }
   }
   return ok(res, { app_account_token: aat, is_new: r.changes > 0, channel_id: ch });
+}
+
+/* POST /api/v1/user/register-h5：H5 来源用户注册（免登录 HMAC 签名，填空不清除）。
+   H5 用户没有 app_account_token，用 H5 侧用户 ID 加 'h5:' 前缀作为唯一键，
+   与 Apple UUID 隔离，不干扰 Apple 通知反查。来源固定 h5。 */
+export function registerH5(req, res) {
+  const b = parseJson(req._body || '{}') || {};
+  const uid = String(b.h5_user_id || '').trim();
+  const channel = String(b.channel || '').trim();
+  const country = String(b.country || '').trim();
+  const ts = b.ts;
+  const sign = String(b.sign || '');
+  if (!uid || !ts || !sign) return fail(res, 400, '缺字段: h5_user_id/ts/sign');
+  if (Math.abs(Date.now() - Number(ts)) > 10 * 60 * 1000) return fail(res, 403, '时间戳超窗');
+  const expect = hmacSha256(REPORT_SECRET, `${uid}|${channel}|${ts}`);
+  if (expect !== sign) {
+    secLog('bad_sign', `register-h5|${uid.slice(0, 8)}`);
+    return fail(res, 403, '签名无效');
+  }
+  const aat = 'h5:' + uid; // 隔离命名空间，避免与 Apple UUID 冲突
+  let ch = channel && db.prepare('SELECT code FROM channel_account WHERE code=?').get(channel) ? channel : null;
+  const r = db.prepare(`INSERT OR IGNORE INTO user_account
+    (app_account_token,channel_id,bound_at,source,country,device_id)
+    VALUES(?,?,?,'h5',?,?)`).run(aat, ch, ch ? new Date().toISOString() : null, country, String(b.device_id || '').trim() || null);
+  // 填空不清除：已有记录只补空字段
+  const cur = db.prepare('SELECT channel_id,bound_at FROM user_account WHERE app_account_token=?').get(aat);
+  const fillBoundAt = (!cur.bound_at && ch) ? new Date().toISOString() : cur.bound_at;
+  db.prepare(`UPDATE user_account SET
+      channel_id=COALESCE(channel_id,?), bound_at=?,
+      country=COALESCE(NULLIF(country,''),?),
+      device_id=COALESCE(NULLIF(device_id,''),?)
+    WHERE app_account_token=?`)
+    .run(ch, fillBoundAt, country, String(b.device_id || '').trim() || null, aat);
+  return ok(res, { h5_user_id: uid, is_new: r.changes > 0, channel_id: ch, source: 'h5' });
+}
+
+/* POST /api/v1/user/enrich：apple 用户补充信息并绑定关联 H5 身份（填空，不清除）。
+   App 端用 app_account_token + device_id 签名；只补 country / h5_ref，
+   已有非空值保留。source 始终是 apple，关联 H5 只写 h5_ref（不新增来源类型）。 */
+export function enrichUser(req, res) {
+  const b = parseJson(req._body || '{}') || {};
+  const aat = String(b.app_account_token || '').trim();
+  const device = String(b.device_id || '').trim();
+  const ts = b.ts;
+  const sign = String(b.sign || '');
+  if (!aat || !ts || !sign) return fail(res, 400, '缺字段: app_account_token/ts/sign');
+  if (Math.abs(Date.now() - Number(ts)) > 10 * 60 * 1000) return fail(res, 403, '时间戳超窗');
+  const expect = hmacSha256(REPORT_SECRET, `${aat}|${device}|${ts}`);
+  if (expect !== sign) {
+    secLog('bad_sign', `enrich|${aat.slice(0, 8)}`);
+    return fail(res, 403, '签名无效');
+  }
+  const user = db.prepare('SELECT user_id,country,h5_ref,source FROM user_account WHERE app_account_token=?').get(aat);
+  if (!user) return fail(res, 404, '用户不存在');
+  const country = String(b.country || '').trim();
+  const h5ref = String(b.h5_ref || '').trim();
+  db.prepare(`UPDATE user_account SET
+      country=COALESCE(NULLIF(country,''),?),
+      h5_ref=COALESCE(NULLIF(h5_ref,''),?)
+    WHERE app_account_token=?`).run(country, h5ref, aat);
+  const after = db.prepare('SELECT source,country,h5_ref FROM user_account WHERE app_account_token=?').get(aat);
+  return ok(res, after);
 }
