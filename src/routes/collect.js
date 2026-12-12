@@ -1,5 +1,5 @@
 'use strict';
-import { db, bumpHour } from '../db.js';
+import { db, bumpHour, rebuildHour } from '../db.js';
 import { ok, fail, json, parseJson, send } from '../http.js';
 import { sha1, sha256, hmacSha256, REPORT_SECRET, IP_SALT, clientIp, appStoreUrl, APP_ID } from '../config.js';
 
@@ -98,22 +98,51 @@ export function installReport(req, res) {
     VALUES(?,?,?,?,?,?)`).run(device_id, ch, now, os || '', app_version || '', country || '');
   const isNew = r.changes > 0;
   if (isNew) bumpHour(ch, 'installs');
-  // 若带登录态且 user_account.channel_id 为空，写入首装渠道（文档 4.2）
-  if (ch && req.channelId) {
-    db.prepare('UPDATE user_account SET channel_id=?, bound_at=? WHERE channel_id IS NULL AND app_account_token=?')
-      .run(ch, now, req.channelId); // 注：app_account_token 由 app 内注册写入，此处仅示意
-  }
   return ok(res, { channel: ch, is_new: isNew });
 }
 
-/* 注册/绑定 appAccountToken（App 首启调用，写入 user_account）；幂等 */
+/* POST /api/v1/user/register：免登录 HMAC 验签 + device_id 反查首装渠道，写入归属。
+   App 是面向所有渠道的通用 App，不可能持有某渠道的后台登录态，故不能用 needAuth。
+   归属权威来源是 install_log（首装时短链/Universal Link 带入的 channel），
+   device_id → channel_id 已由 install 上报落库；请求里也可带 channel 作兜底（纳入签名）。
+   app_account_token UNIQUE，一个 Apple 用户无论登录多少次都只归属一次。 */
 export function registerUser(req, res) {
   const b = parseJson(req._body || '{}') || {};
   const aat = String(b.app_account_token || '').trim();
-  if (!aat) return fail(res, 400, '缺 app_account_token');
-  const ch = req.channelId || null;
-  const device = String(b.device_id || '').trim() || null;
+  const device = String(b.device_id || '').trim();
+  const channel = String(b.channel || '').trim();
+  const ts = b.ts;
+  const sign = String(b.sign || '');
+  if (!aat || !device || !ts || !sign) return fail(res, 400, '缺字段: app_account_token/device_id/ts/sign');
+  if (Math.abs(Date.now() - Number(ts)) > 10 * 60 * 1000) return fail(res, 403, '时间戳超窗');
+  const expect = hmacSha256(REPORT_SECRET, `${aat}|${device}|${channel}|${ts}`);
+  if (expect !== sign) {
+    secLog('bad_sign', `register|${aat.slice(0, 8)}`);
+    return fail(res, 403, '签名无效');
+  }
+  // 归属：优先 install_log 首装渠道（权威），否则用请求上报的 channel（须为有效渠道）
+  const inst = db.prepare('SELECT channel_id FROM install_log WHERE device_id=?').get(device);
+  let ch = inst && inst.channel_id ? inst.channel_id : null;
+  if (!ch && channel && db.prepare('SELECT code FROM channel_account WHERE code=?').get(channel)) ch = channel;
+  const now = new Date().toISOString();
   const r = db.prepare(`INSERT OR IGNORE INTO user_account(app_account_token,channel_id,bound_at,device_id,product_id)
-    VALUES(?,?,?,?,?)`).run(aat, ch, ch ? new Date().toISOString() : null, device, b.product_id || null);
+    VALUES(?,?,?,?,?)`).run(aat, ch, ch ? now : null, device, b.product_id || null);
+  // 时序兜底：Apple 通知可能先于注册到达并建了 channel_id=NULL 的占位用户/绑定，
+  // 此处一并补齐归属，并重建受影响小时的聚合，避免这笔订阅因无归属而漏算钱。
+  if (ch && r.changes === 0) {
+    const uid = db.prepare('SELECT user_id FROM user_account WHERE app_account_token=?').get(aat)?.user_id;
+    const up = db.prepare(`UPDATE user_account SET channel_id=?, bound_at=?, device_id=COALESCE(device_id,?)
+      WHERE app_account_token=? AND channel_id IS NULL`).run(ch, now, device, aat);
+    if (up.changes > 0 && uid) {
+      const otxs = db.prepare('SELECT original_transaction_id FROM subscription_binding WHERE user_id=? AND channel_id IS NULL').all(uid);
+      db.prepare('UPDATE subscription_binding SET channel_id=? WHERE user_id=? AND channel_id IS NULL').run(ch, uid);
+      // 补写事件归属并重算相关小时桶，让 subs/trials/cancels 也归到该渠道
+      for (const o of otxs) {
+        db.prepare('UPDATE sub_event SET channel_id=? WHERE original_transaction_id=? AND channel_id IS NULL').run(ch, o.original_transaction_id);
+        const evs = db.prepare('SELECT DISTINCT substr(event_ts,1,10) dt, CAST(substr(event_ts,12,2) AS INTEGER) hr FROM sub_event WHERE original_transaction_id=?').all(o.original_transaction_id);
+        for (const e of evs) if (e.dt && e.hr != null) rebuildHour(e.dt, e.hr);
+      }
+    }
+  }
   return ok(res, { app_account_token: aat, is_new: r.changes > 0, channel_id: ch });
 }

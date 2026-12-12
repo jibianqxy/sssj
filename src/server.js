@@ -45,7 +45,7 @@ router.post('/api/v1/me/subchannels/:code/toggle', async (req, res) => { const t
 
 /* 采集（上报需 HMAC，短链已在上） */
 router.post('/api/v1/install/report', async (req, res) => { req._body = await readBody(req); collect.installReport(req, res); });
-router.post('/api/v1/user/register', needAuth(async (req, res) => { req._body = await readBody(req); collect.registerUser(req, res); }));
+router.post('/api/v1/user/register', async (req, res) => { req._body = await readBody(req); collect.registerUser(req, res); });
 
 /* Apple 通知（先回 200，异步处理） */
 router.post('/api/v1/apple/notify', async (req, res) => { req._body = await readBody(req); apple.notify(req, res); });

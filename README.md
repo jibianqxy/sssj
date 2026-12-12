@@ -63,13 +63,27 @@ sign = HMAC_SHA256(device_id + '|' + channel + '|' + ts, REPORT_SECRET)
 ```
 `device_id` 存 Keychain（不是 UserDefaults），否则卸载重装会重复计安装。
 
-### App 注册用户
-拿到 StoreKit 的 `appAccountToken`（UUID）后：
+### App 注册用户（免登录，HMAC 签名）
+App 是面向所有渠道的通用 App，**不可能持有某个渠道的后台登录令牌**，所以注册接口用签名鉴权，
+不接登录态（早期要求 Bearer 渠道 token 的设计是错的，App 端会永远拿到 401，导致归属丢失、算不到钱）。
+
+App 首启拿到 StoreKit 的 `appAccountToken`（UUID）后调用：
 ```
-POST /api/v1/user/register   { app_account_token, device_id, product_id }
-Authorization: Bearer {渠道 token}
+POST /api/v1/user/register
+{ app_account_token, device_id, channel, product_id, ts(毫秒), sign }
+sign = HMAC_SHA256(app_account_token + '|' + device_id + '|' + channel + '|' + ts, REPORT_SECRET)
 ```
-把 token 传给 StoreKit 的购买参数，Apple 通知里会带回它，用于反查归属渠道。
+- `channel` 可为空串（自然量）；优先以 `install/report` 落库的 `device_id → 渠道` 为准，
+  无安装记录时用此字段兜底。签名串里 channel 必须和请求体一致。
+- 归属权威链：`device_id → install_log.channel_id`（首装渠道）→ `user_account.channel_id`。
+- **务必把 `app_account_token` 传给 StoreKit 的购买参数**（`SKPayment.appAccountToken` /
+  `StoreKit.PurchaseOption.appAccountToken`），Apple 通知会原样带回，后端据此反查归属渠道算钱。
+- 幂等：一个 `app_account_token` 只归属一次；即使 Apple 通知先于注册到达（先建了无归属占位用户），
+  注册后会自动补齐用户、订阅绑定、小时聚合三处归属，不漏算。
+
+> **真实性保障**：安装/注册上报都带 HMAC 签名 + 10 分钟时间窗（防伪造/重放），
+> device_id 存 Keychain（防卸载重装重复计），app_account_token 唯一（一人算一次），
+> Apple 订阅走官方 JWS 验签、transaction_id 幂等去重。这些是渠道分账可信赖的基础。
 
 ### Apple 服务器通知 V2
 App Store Connect → App 信息 → App Store 服务器通知，生产+沙盒 URL 都填：

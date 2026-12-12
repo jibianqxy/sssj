@@ -206,12 +206,12 @@ export function initSchema() {
 }
 
 // 迁移：子渠道父子关系（子渠道不能再开子渠道 + 精确树查询）
+// 只在 initSchema() 建表之后调用；不可在模块顶层调用（新库建表前会报 no such table）
 function migrate() {
   if (!db.prepare("SELECT 1 FROM pragma_table_info('channel_account') WHERE name='parent_code'").get()) {
     db.exec("ALTER TABLE channel_account ADD COLUMN parent_code TEXT");
   }
 }
-migrate();
 
 /* 小时桶递增。所有事件写明细后调用，保证 stats 只读聚合表。 */
 export function bumpHour(channelId, field, when = new Date(), delta = 1) {
@@ -230,7 +230,7 @@ export function rebuildHour(dt, hour) {
   const start = `${dt}T${pad(hour)}:00:00.000Z`;
   const end = `${dt}T${pad((hour + 1) % 24)}:00:00.000Z`;
   const realEnd = hour === 23 ? `${new Date(new Date(dt).getTime() + 86400000).toISOString().slice(0, 10)}T00:00:00.000Z` : end;
-  const rows = db.prepare('SELECT channel_id FROM channel_account UNION SELECT DISTINCT channel_id FROM click_log WHERE channel_id IS NOT NULL UNION SELECT DISTINCT channel_id FROM metric_hourly').all();
+  const rows = db.prepare('SELECT code AS channel_id FROM channel_account UNION SELECT DISTINCT channel_id FROM click_log WHERE channel_id IS NOT NULL UNION SELECT DISTINCT channel_id FROM metric_hourly').all();
   const chIds = rows.map(r => r.channel_id).filter(Boolean);
   const range = [start, realEnd];
   db.prepare('DELETE FROM metric_hourly WHERE dt=? AND hour=?').run(dt, hour);
