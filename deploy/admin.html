@@ -1265,13 +1265,13 @@
         const detailId = 'ident_' + String(o.uid || o.name).replace(/[^a-zA-Z0-9_-]/g, '_');
         return `<div class="dircard" data-uid="${esc(o.uid || '')}" style="cursor:pointer" data-toggle="${detailId}">
           <div><div class="dn"><span class="seq">${idx + 1}.</span>${esc(o.name)}${o.reg ? '<span class="tag">注册用户</span>' : '<span class="tag" style="background:#F0EDE6;color:#8A8577">未注册 · 亲友登记</span>'}${srcTagOf(o)}</div>
-            <div class="dl">手机 ${esc(mf(o.phone) || '—')}${when ? ' · 注册 ' + when : ''}${o.reg ? ' · 来源 ' + (o.src ? (o.src.source === 'apple' ? '苹果 App' : 'H5 网页') : '—') : ''}</div>
+            <div class="dl">手机 ${esc(mf(o.phone) || '—')}${when ? ' · 注册 ' + when : ''}${o.reg ? ' · 来源 ' + (o.src ? (o.src.source === 'apple' ? '苹果 App' : 'H5 网页') : '—') : ''}${o.reg && o.src && o.src.source === 'apple' ? ' · 国家 ' + esc(o.src.storefront || '—') : ''}</div>
             ${createdHtml}${joinedHtml}
             ${!o.created.length && !o.joined.length ? '<div class="dl">暂无关联纪念页</div>' : ''}
             <div class="pinfo" id="${detailId}" hidden style="margin-top:.5rem;padding:.6rem .75rem;background:#F7F5F0;border-radius:10px;font-size:.88rem">
               <div class="dl">注册状态：${o.reg ? '已注册（口令登录）' : '未注册（仅完成亲友登记，无账号）'}</div>
               <div class="dl">来源：${o.reg ? (o.src ? (o.src.source === 'apple' ? '苹果 App（Apple 登录建档）' + (o.src.h5_linked ? ' · 已关联 H5 旧账号' : '') : 'H5 网页（口令注册）') : '—') : '无账号'}</div>
-              ${o.reg && o.src && o.src.storefront ? `<div class="dl">商店地区：${esc(o.src.storefront)}</div>` : ''}
+              ${o.reg && o.src && o.src.source === 'apple' ? `<div class="dl">国家/商店地区：${esc(o.src.storefront || '—')}（来自 Apple 交易，订阅成功后自动写入）</div>` : ''}
               <div class="dl">手机：${esc(mf(o.phone) || '未留')}</div>
               ${when ? `<div class="dl">注册时间：${when}</div>` : ''}
               <div class="dl">用户 ID：${esc(o.uid || '—')}</div>
@@ -1422,13 +1422,27 @@
       if (r.status === 403) { $('#chanStat').textContent = '令牌无效：请退出后用管理员口令重新登录'; return; }
       const j = await r.json();
       const d = (j && j.data) || j;
+      /* 真实注册数据来自主站库（Apple 登录建档 / H5 口令注册）；
+         渠道后台 user_account 只有 App HMAC 上报后才积累，此处以主站为准。 */
+      let regStats = { apple: 0, h5: 0, countries: {}, sources: {} };
+      try {
+        const src = (window.YGC && YGC.rpc) ? (await YGC.rpc('yg_identity_sources', {})) || [] : [];
+        src.forEach(u => {
+          if (!u) return;
+          regStats.sources[u.source === 'apple' ? '苹果 App' : 'H5'] = (regStats.sources[u.source === 'apple' ? '苹果 App' : 'H5'] || 0) + 1;
+          if (u.source === 'apple') {
+            regStats.apple++;
+            if (u.storefront) regStats.countries[u.storefront] = (regStats.countries[u.storefront] || 0) + 1;
+          } else regStats.h5++;
+        });
+      } catch (_) {}
       const h = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
       const card = (lab, val, foot) => `<div class="cm"><div class="lab">${lab}</div><div class="val">${Number(val || 0).toLocaleString('zh-CN')}</div><div class="foot">${foot || ''}</div></div>`;
       $('#chanToday').innerHTML =
         card('点击', d.today.clicks, '今日 · 全渠道') + card('下载', d.today.installs, '今日') +
         card('试用', d.today.trials, '今日') + card('订阅', d.today.subs, '今日') +
         card('取消', d.today.cancels, '今日净额') + card('有效订阅', d.active_subscriptions, '全渠道存量') +
-        card('App 注册用户', d.registered_users, '累计去重 · 今日 +' + (d.registered_today || 0));
+        card('App 注册用户', regStats.apple, '主站 Apple 登录 · 累计去重');
       $('#chanMonth').innerHTML =
         card('点击', d.month.clicks, '本月') + card('下载', d.month.installs, '本月') +
         card('试用', d.month.trials, '本月') + card('订阅', d.month.subs, '本月') +
@@ -1439,7 +1453,7 @@
         return `<div style="min-width:180px"><div style="font-size:12px;font-weight:700;color:var(--brand);margin-bottom:6px">${title}</div>` +
           (rows.length ? rows.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:14px;font-size:12px;color:var(--ink2);padding:3px 0;border-bottom:1px dashed var(--line)"><span>${h(k)}</span><b>${Number(v).toLocaleString('zh-CN')}</b></div>`).join('') : '<div class="hint">暂无数据</div>') + '</div>';
       };
-      $('#chanRegDist').innerHTML = grpH('注册来源', d.reg_sources) + grpH('国家/地区', d.reg_countries);
+      $('#chanRegDist').innerHTML = grpH('注册来源（主站库）', regStats.sources) + grpH('国家/地区（Apple 交易）', regStats.countries);
       const money = (v, cur) => (cur === 'USD' ? '$' : '¥') + (Number(v || 0) / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
       const rows = (d.channels || []).slice().sort((a, b) => b.active_subscriptions - a.active_subscriptions || b.month.subs - a.month.subs || a.code.localeCompare(b.code));
       $('#chanTable').innerHTML = '<thead><tr><th>渠道</th><th>状态</th><th>子渠道</th><th>今日点击</th><th>今日安装</th><th>注册用户</th><th>今日订阅</th><th>本月订阅</th><th>有效存量</th><th>本月结算</th><th>币种</th></tr></thead><tbody>' +
