@@ -1255,7 +1255,8 @@
         if (!o.reg) return '';
         if (!s) return '';
         return s.source === 'apple'
-          ? '<span class="tag" style="background:#E7F0E7;color:#2C6E2C">苹果 App</span>' + (s.h5_linked ? '<span class="tag" style="background:#EDF2FA;color:#0B5AA6">已关联H5</span>' : '')
+          ? (s.storefront ? `<span class="tag" style="background:#E7F0E7;color:#2C6E2C">国家 ${esc(s.storefront)}</span>` : '') +
+            '<span class="tag" style="background:#E7F0E7;color:#2C6E2C">苹果 App</span>' + (s.h5_linked ? '<span class="tag" style="background:#EDF2FA;color:#0B5AA6">已关联H5</span>' : '')
           : '<span class="tag" style="background:#EDF2FA;color:#0B5AA6">H5</span>';
       };
       const rows = people.map((o, idx) => {
@@ -1264,7 +1265,7 @@
         const joinedHtml = o.joined.length ? `<div class="dl"><b>亲友认证</b>：${o.joined.map(j => '「' + esc(pageName(j.mid)) + '」' + (j.rel ? '（' + esc(j.rel) + '）' : '')).join('、')}</div>` : '';
         const detailId = 'ident_' + String(o.uid || o.name).replace(/[^a-zA-Z0-9_-]/g, '_');
         return `<div class="dircard" data-uid="${esc(o.uid || '')}" style="cursor:pointer" data-toggle="${detailId}">
-          <div><div class="dn"><span class="seq">${idx + 1}.</span>${esc(o.name)}${o.reg ? '<span class="tag">注册用户</span>' : '<span class="tag" style="background:#F0EDE6;color:#8A8577">未注册 · 亲友登记</span>'}${srcTagOf(o)}</div>
+          <div><div class="dn"><span class="seq">${idx + 1}.</span>${esc(o.name)}${o.reg ? '' : '<span class="tag" style="background:#F0EDE6;color:#8A8577">未注册 · 亲友登记</span>'}${srcTagOf(o)}</div>
             <div class="dl">手机 ${esc(mf(o.phone) || '—')}${when ? ' · 注册 ' + when : ''}${o.reg ? ' · 来源 ' + (o.src ? (o.src.source === 'apple' ? '苹果 App' : 'H5 网页') : '—') : ''}${o.reg && o.src && o.src.source === 'apple' ? ' · 国家 ' + esc(o.src.storefront || '—') : ''}</div>
             ${createdHtml}${joinedHtml}
             ${!o.created.length && !o.joined.length ? '<div class="dl">暂无关联纪念页</div>' : ''}
